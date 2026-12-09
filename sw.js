@@ -1,6 +1,6 @@
 // Service Worker: Seite immer frisch aus dem Netz laden (damit Updates sofort ankommen),
 // offline aus dem Zwischenspeicher.
-const CACHE = 'tracker-v1';
+const CACHE = 'tracker-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
@@ -17,6 +17,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Datenbank-Anfragen (Supabase) nie zwischenspeichern, nur eigene Dateien, Schriften und Bibliotheken
+  if (url.origin !== location.origin && !/(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)$/.test(url.hostname)) return;
   const isPage = req.mode === 'navigate' || (url.origin === location.origin && /\/(index\.html)?$/.test(url.pathname));
   if (isPage) {
     // Netzwerk zuerst: neue Version sofort, offline die gespeicherte

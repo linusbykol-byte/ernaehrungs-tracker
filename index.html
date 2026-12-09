@@ -186,7 +186,8 @@ details.q{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}deta
  <div>
   <div class="card res2"><span class="sub">Empfohlenes Tagesziel</span><div class="big num" id="c_kcal">–</div><div id="c_out" style="margin-top:8px"></div>
    <button class="btn" id="c_apply" style="width:100%;margin-top:14px">Als Tagesziel übernehmen</button></div>
-  <div class="card" style="margin-top:18px" id="instCard"><h3>App &amp; Datensicherung</h3><p class="sub" style="font-size:14px;margin:4px 0 10px">iPhone: in Safari öffnen, Teilen, „Zum Home-Bildschirm“. Android: in Chrome Menü, „App installieren“. Neue Versionen kommen beim Öffnen automatisch. Deine Daten liegen auf diesem Gerät: sichere sie ab und zu.</p><div class="row"><button class="btn" id="expBtn">Daten sichern</button><label class="btn ghost" style="display:inline-grid;place-items:center;cursor:pointer">Sicherung laden<input type="file" id="impF" accept="application/json,.json" hidden></label></div><p class="sub" id="verTxt" style="margin:10px 0 0"></p></div>
+  <div class="card" style="margin-top:18px" id="syncCard"><h3>Konto &amp; Abgleich</h3><div id="syncBox"></div></div>
+  <div class="card" style="margin-top:18px" id="instCard"><h3>App &amp; Datensicherung</h3><p class="sub" style="font-size:14px;margin:4px 0 10px">iPhone: in Safari öffnen, Teilen, „Zum Home-Bildschirm“. Android: in Chrome Menü, „App installieren“. Neue Versionen kommen beim Öffnen automatisch. Deine Daten liegen auf diesem Gerät und, wenn du angemeldet bist, zusätzlich in deinem Konto. Eine eigene Sicherung schadet trotzdem nicht.</p><div class="row"><button class="btn" id="expBtn">Daten sichern</button><label class="btn ghost" style="display:inline-grid;place-items:center;cursor:pointer">Sicherung laden<input type="file" id="impF" accept="application/json,.json" hidden></label></div><p class="sub" id="verTxt" style="margin:10px 0 0"></p></div>
   <div class="card" style="margin-top:18px"><h3>Tagesziele von Hand</h3><p class="sub" style="margin:2px 0 0">Daraus berechnen sich Balken und Score (Kalorien 30, Eiweiß 30, Ballaststoffe 10, Mikros 30 Punkte).</p><div class="fg" id="gform"></div><button class="btn" id="gsave" style="margin-top:16px">Ziele speichern</button></div>
  </div>
 </div></section>
@@ -507,7 +508,7 @@ $('#phOut').addEventListener('click',async e=>{if(e.target.id!=='phAdd'||!need()
  try{for(const x of it)await addEntry({id:x.foodId,name:x.name,brand:x.brand,basis:x.basis,n:x.n},x.amount,meal);$('#ph').hidden=true;goTab('tag');toast(`${it.length} Positionen in ${meal} eingetragen.`)}catch(err){toast('Eintragen fehlgeschlagen.')}});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.0.0';
+const APPVER='1.1.0';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
@@ -516,17 +517,98 @@ function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localS
  const coll=p=>(data[p]=data[p]||{}),clone=v=>JSON.parse(JSON.stringify(v));
  const snap=(id,v)=>({id,exists:v!==undefined,data:()=>v===undefined?undefined:clone(v),metadata:{fromCache:false}});
  const ok=(v,{f,op,x})=>{const a=v[f];return op==='=='?a===x:op==='>='?a>=x:op==='<='?a<=x:op==='>'?a>x:op==='<'?a<x:op==='!='?a!==x:true};
- function docRef(p,id){return{async get(){return snap(id,coll(p)[id])},async set(v){coll(p)[id]=clone(v);save()},async update(v){if(!coll(p)[id])throw new Error('missing');Object.assign(coll(p)[id],clone(v));save()},async delete(){delete coll(p)[id];save()},onSnapshot(cb){const f=()=>cb(snap(id,coll(p)[id]));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}}
+ let hook=null;const touch=(p,id)=>{if(hook)try{hook(p,id)}catch(e){}};
+ function docRef(p,id){return{async get(){return snap(id,coll(p)[id])},async set(v){coll(p)[id]=clone(v);save();touch(p,id)},async update(v){if(!coll(p)[id])throw new Error('missing');Object.assign(coll(p)[id],clone(v));save();touch(p,id)},async delete(){delete coll(p)[id];save();touch(p,id)},onSnapshot(cb){const f=()=>cb(snap(id,coll(p)[id]));subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}}
  function query(p,fl){const docs=()=>Object.entries(coll(p)).filter(([,v])=>fl.every(c=>ok(v,c))).map(([id,v])=>snap(id,v));
   return{where(f,op,x){return query(p,[...fl,{f,op,x}])},doc(id){return docRef(p,id)},async get(){return{docs:docs()}},onSnapshot(cb){const f=()=>cb({docs:docs()});subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}}
- return{collection:p=>query(p,[]),doc:path=>{const i=path.lastIndexOf('/');return docRef(path.slice(0,i),path.slice(i+1))},dump:()=>clone(data),load:d=>{data=d;save()}}}
+ const keysOf=d=>{const k=[];Object.keys(d||{}).forEach(p=>Object.keys(d[p]||{}).forEach(id=>k.push([p,id])));return k};
+ return{collection:p=>query(p,[]),doc:path=>{const i=path.lastIndexOf('/');return docRef(path.slice(0,i),path.slice(i+1))},dump:()=>clone(data),
+  load:d=>{const old=data;data=d;save();const seen=new Set();[...keysOf(old),...keysOf(d)].forEach(([p,id])=>{const k=p+'/'+id;if(seen.has(k))return;seen.add(k);if(JSON.stringify((old[p]||{})[id])!==JSON.stringify((d[p]||{})[id]))touch(p,id)})},
+  /* für den Abgleich: Änderungen melden, fremde Stände ohne Meldung übernehmen */
+  setHook:f=>{hook=f},raw:()=>data,apply:(p,id,v)=>{if(v==null)delete coll(p)[id];else coll(p)[id]=v},commit:save}}
 const SEED_FOODS={"phoenix-brot": {"name": "Brot „Der Phoenix“", "brand": "Grobe", "basis": "100g", "src": "Etikett", "n": {"kcal": 186, "f": 0.8, "sf": 0.1, "c": 36.6, "s": 0.5, "fi": 2.6, "p": 6.1, "salt": 1.3, "vd": 0, "mg": 30, "zn": 0.9, "fe": 1.2, "ca": 20, "k": 150, "b12": 0}, "portion": null, "note": "Weizen 80 % / Roggen 20 %. Etikett Dez 2026. Mikros geschätzt.", "lastUsed": 0}, "rinderhack-bio-lidl": {"name": "Bio Rinderhack / Rinder-Hamburger 19 %", "brand": "Lidl", "basis": "100g", "src": "Etikett", "n": {"kcal": 234, "f": 18, "sf": 8.4, "c": 0, "s": 0, "fi": 0, "p": 18, "salt": 1.14, "vd": 0.1, "mg": 20, "zn": 4.5, "fe": 2, "ca": 10, "k": 300, "b12": 2}, "portion": null, "note": "Mikros geschätzt.", "lastUsed": 0}, "buchweizen-enerbio": {"name": "Bio Buchweizen (ungekocht)", "brand": "enerBiO, Rossmann", "basis": "100g", "src": "Etikett", "n": {"kcal": 346, "f": 1.7, "sf": 0.4, "c": 71, "s": 0.4, "fi": 3.7, "p": 9.8, "salt": 0.01, "vd": 0, "mg": 230, "zn": 2.4, "fe": 2.2, "ca": 18, "k": 460, "b12": 0}, "portion": null, "note": "Mikros geschätzt.", "lastUsed": 0}, "milch-38": {"name": "Vollmilch 3,8 %", "brand": "", "basis": "100ml", "src": "Richtwert", "n": {"kcal": 65, "f": 3.8, "sf": 2.4, "c": 4.8, "s": 4.8, "fi": 0, "p": 3.4, "salt": 0.1, "vd": 0.08, "mg": 12, "zn": 0.4, "fe": 0.03, "ca": 120, "k": 150, "b12": 0.4}, "portion": {"l": "Glas", "a": 250}, "note": "Typische Werte, mit deinem Etikett abgleichen.", "lastUsed": 0}, "vitamin-d3": {"name": "Vitamin D3 (1.000 IE)", "brand": "Supplement", "basis": "stk", "src": "Richtwert", "n": {"kcal": 0, "f": 0, "sf": 0, "c": 0, "s": 0, "fi": 0, "p": 0, "salt": 0, "vd": 25, "mg": 0, "zn": 0, "fe": 0, "ca": 0, "k": 0, "b12": 0}, "portion": null, "note": "1 Stück = 1.000 IE = 25 µg. Bei 5.000 IE also 5 eintragen.", "lastUsed": 0}, "banane": {"name": "Banane", "brand": "", "basis": "100g", "src": "Richtwert", "n": {"kcal": 93, "f": 0.2, "sf": 0.1, "c": 20, "s": 17, "fi": 2, "p": 1.1, "salt": 0, "vd": 0, "mg": 30, "zn": 0.2, "fe": 0.4, "ca": 6, "k": 370, "b12": 0}, "portion": {"l": "Banane ohne Schale", "a": 120}, "note": "Typische Werte.", "lastUsed": 0}, "erdnussmus": {"name": "Erdnussmus 100 %", "brand": "", "basis": "100g", "src": "Richtwert", "n": {"kcal": 620, "f": 50, "sf": 8, "c": 12, "s": 5, "fi": 8, "p": 26, "salt": 0.02, "vd": 0, "mg": 170, "zn": 3, "fe": 2, "ca": 50, "k": 650, "b12": 0}, "portion": {"l": "EL", "a": 15}, "note": "Typische Werte, mit deinem Etikett abgleichen.", "lastUsed": 0}, "ahornsirup": {"name": "Ahornsirup", "brand": "", "basis": "100g", "src": "Richtwert", "n": {"kcal": 260, "f": 0, "sf": 0, "c": 67, "s": 60, "fi": 0, "p": 0, "salt": 0.02, "vd": 0, "mg": 20, "zn": 1.5, "fe": 0.1, "ca": 100, "k": 210, "b12": 0}, "portion": {"l": "EL", "a": 20}, "note": "Typische Werte.", "lastUsed": 0}};
+/* Abgleich über Supabase: Daten bleiben lokal (offline nutzbar) und werden mit dem Konto abgeglichen */
+const SUPA_URL='https://vrcarkjhfdaeqaluyoho.supabase.co',SUPA_KEY='sb_publishable_Z_wl8zAuRhyLOR_SkgRjGw_7F3kOg9I'; /* öffentlicher Schlüssel, Daten sind per RLS geschützt */
+const TABLES=['foods','entries','templates','weights','settings'],SMETA='et-sync-v1';
+const Sync={sb:null,user:null,step:'mail',mail:'',pushing:false,again:false,pulling:false,last:null,err:'',ch:null,ready:false,libErr:false};
+let meta={};try{meta=JSON.parse(localStorage.getItem(SMETA))||{}}catch(e){}
+meta.ts=meta.ts||{};meta.q=meta.q||{};meta.pull=meta.pull||{};
+const saveMeta=()=>{try{localStorage.setItem(SMETA,JSON.stringify(meta))}catch(e){}};
+const skey=(p,id)=>p+'/'+id,ssplit=k=>{const i=k.indexOf('/');return[k.slice(0,i),k.slice(i+1)]};
+function markLocal(p,id){if(!TABLES.includes(p))return;const k=skey(p,id);meta.ts[k]=Math.max(Date.now(),(meta.ts[k]||0)+1);meta.q[k]=1;saveMeta();schedulePush()}
+let pushT;function schedulePush(){clearTimeout(pushT);pushT=setTimeout(push,700);renderSync()}
+const errTxt=e=>(e&&(e.message||e.error_description))||String(e||'Unbekannter Fehler');
+async function push(){if(!Sync.user||!Sync.sb||!navigator.onLine)return;if(Sync.pushing){Sync.again=true;return}Sync.pushing=true;
+ try{const raw=S.db.raw(),by={};
+  Object.keys(meta.q).forEach(k=>{const[p,id]=ssplit(k);if(!TABLES.includes(p)){delete meta.q[k];return}const v=(raw[p]||{})[id];(by[p]=by[p]||[]).push({user_id:Sync.user.id,id,data:v===undefined?null:v,deleted:v===undefined,client_ts:meta.ts[k]||Date.now()})});
+  for(const p in by){const rows=by[p];for(let i=0;i<rows.length;i+=400){const part=rows.slice(i,i+400);const{error}=await Sync.sb.from(p).upsert(part,{onConflict:'user_id,id'});if(error)throw error;part.forEach(r=>{const k=skey(p,r.id);if(meta.ts[k]===r.client_ts)delete meta.q[k]})}}
+  saveMeta();Sync.last=new Date();Sync.err=''}
+ catch(e){Sync.err=errTxt(e)}
+ finally{Sync.pushing=false;renderSync();if(Sync.again){Sync.again=false;schedulePush()}}}
+function applyRemote(p,r){const k=skey(p,r.id),lt=meta.ts[k]||0,rt=+r.client_ts||0;
+ if(rt<lt)return false; /* lokaler Stand ist neuer, der wird gleich hochgeladen */
+ delete meta.q[k];meta.ts[k]=rt;S.db.apply(p,r.id,r.deleted?null:r.data);return true}
+async function pull(){let changed=false;
+ for(const p of TABLES){let from=meta.pull[p]||'1970-01-01T00:00:00Z';
+  for(;;){const{data,error}=await Sync.sb.from(p).select('id,data,deleted,client_ts,updated_at').gt('updated_at',from).order('updated_at',{ascending:true}).limit(1000);if(error)throw error;
+   data.forEach(r=>{if(applyRemote(p,r))changed=true;from=r.updated_at});meta.pull[p]=from;if(data.length<1000)break}}
+ saveMeta();if(changed)S.db.commit()}
+async function syncNow(){if(!Sync.user||!Sync.sb||Sync.pulling||!navigator.onLine){renderSync();return}Sync.pulling=true;renderSync();
+ try{await pull();Sync.err='';Sync.last=new Date()}catch(e){Sync.err=errTxt(e)}finally{Sync.pulling=false}
+ await push();renderSync()}
+function startSync(){const u=Sync.user;
+ if(meta.uid!==u.id){ /* erstes Mal mit diesem Konto auf diesem Gerät: lokale Daten mitnehmen */
+  meta.uid=u.id;meta.pull={};const raw=S.db.raw();TABLES.forEach(p=>Object.keys(raw[p]||{}).forEach(id=>{const k=skey(p,id);if(!meta.ts[k])meta.ts[k]=1;meta.q[k]=1}));saveMeta()}
+ if(Sync.ch)Sync.sb.removeChannel(Sync.ch);
+ Sync.ch=Sync.sb.channel('tracker-'+u.id);
+ TABLES.forEach(p=>Sync.ch.on('postgres_changes',{event:'*',schema:'public',table:p,filter:'user_id=eq.'+u.id},pl=>{const r=pl.new;if(r&&r.id!=null&&applyRemote(p,r)){saveMeta();S.db.commit()}}));
+ Sync.ch.subscribe(st=>{if(st==='SUBSCRIBED')syncNow()});
+ syncNow()}
+function stopSync(){if(Sync.ch&&Sync.sb)Sync.sb.removeChannel(Sync.ch);Sync.ch=null}
+function renderSync(){const box=$('#syncBox');if(!box)return;let h='';
+ const card=t=>`<p class="sub" style="font-size:14px;margin:4px 0 10px">${t}</p>`;
+ if(!SUPA_URL)h=card('Der Abgleich zwischen Geräten ist noch nicht eingerichtet. Deine Daten liegen nur auf diesem Gerät.');
+ else if(!Sync.ready)h=card(Sync.libErr?'Der Abgleich ist gerade nicht erreichbar (offline?). Deine Einträge bleiben auf diesem Gerät gespeichert.':'Wird verbunden …');
+ else if(Sync.user){const open=Object.keys(meta.q).length;
+  const st=!navigator.onLine?'Offline: Änderungen werden abgeglichen, sobald du wieder Netz hast.':Sync.pulling||Sync.pushing?'Wird abgeglichen …':Sync.err?'Abgleich fehlgeschlagen: '+esc(Sync.err):Sync.last?'Zuletzt abgeglichen um '+Sync.last.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.':'';
+  h=card(`Angemeldet als <b>${esc(Sync.user.email||'')}</b>. Deine Daten sind auf allen Geräten gleich, auf denen du angemeldet bist.<br>${st}${open&&!Sync.pushing?` (${open} Änderung${open>1?'en':''} offen)`:''}`)+
+   `<div class="row"><button class="btn" id="syNow">Jetzt abgleichen</button><button class="btn ghost" id="syOut">Abmelden</button></div>`}
+ else if(Sync.step==='code')h=card(`Mail an <b>${esc(Sync.mail)}</b> ist unterwegs. Tipp auf den Link in der Mail. Nutzt du die App vom Home-Bildschirm, gib stattdessen hier den Code aus der Mail ein.`)+
+   `<label class="f" for="syCode">Code aus der Mail</label><input class="t" id="syCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><div class="row" style="margin-top:10px"><button class="btn" id="syVerify">Anmelden</button><button class="btn ghost" id="syBack">Andere E-Mail</button></div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
+ else h=card('Melde dich mit deiner E-Mail an, dann sind deine Daten auf Handy und Computer gleich. Du bekommst einen Anmeldelink, ein Passwort brauchst du nicht.')+
+   `<label class="f" for="syMail">E-Mail</label><input class="t" id="syMail" type="email" inputmode="email" autocomplete="email" value="${esc(Sync.mail)}"><div class="row" style="margin-top:10px"><button class="btn" id="sySend">Anmeldelink senden</button></div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
+ box.innerHTML=h}
+function initSync(){S.db.setHook(markLocal);renderSync();if(!SUPA_URL)return;
+ const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+ sc.onerror=()=>{Sync.libErr=true;renderSync()};
+ sc.onload=()=>{try{Sync.sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit',storageKey:'et-auth'}})}catch(e){Sync.libErr=true;renderSync();return}
+  Sync.ready=true;
+  Sync.sb.auth.onAuthStateChange((ev,ses)=>{const u=ses&&ses.user||null;const was=Sync.user&&Sync.user.id;Sync.user=u;
+   if(u&&u.id!==was){Sync.err='';setTimeout(startSync,0);if(ev==='SIGNED_IN')toast('Angemeldet. Daten werden abgeglichen.')}
+   if(!u&&was)stopSync();renderSync()});
+  renderSync()};
+ document.head.appendChild(sc);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
+ addEventListener('online',syncNow);addEventListener('offline',renderSync);
+ setInterval(()=>{if(document.visibilityState==='visible')syncNow()},120000);
+ $('#syncBox').addEventListener('click',async e=>{const id=e.target.id;if(!Sync.sb)return;
+  if(id==='sySend'){const m=$('#syMail').value.trim();if(!/^\S+@\S+\.\S+$/.test(m)){toast('Bitte eine gültige E-Mail eingeben.');return}e.target.disabled=true;Sync.mail=m;
+   const{error}=await Sync.sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+   if(error){Sync.err=/rate|seconds/i.test(error.message)?'Bitte kurz warten, bevor du einen neuen Link anforderst.':errTxt(error);e.target.disabled=false}else{Sync.err='';Sync.step='code'}renderSync()}
+  if(id==='syVerify'){const c=$('#syCode').value.replace(/\D/g,'');if(c.length<6){toast('Bitte den Code aus der Mail eingeben.');return}e.target.disabled=true;
+   const{error}=await Sync.sb.auth.verifyOtp({email:Sync.mail,token:c,type:'email'});
+   if(error){Sync.err='Der Code stimmt nicht oder ist abgelaufen.';renderSync()}else{Sync.step='mail';Sync.err=''}}
+  if(id==='syBack'){Sync.step='mail';Sync.err='';renderSync()}
+  if(id==='syNow')syncNow();
+  if(id==='syOut'){await push();await Sync.sb.auth.signOut();Sync.step='mail';toast('Abgemeldet. Die Daten bleiben auf diesem Gerät.')}});
+ $('#syncBox').addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='syMail')$('#sySend').click();if(e.target.id==='syCode')$('#syVerify').click()})}
+
 /* Start */
 $('#date').value=S.date;goTab('dash');renderAll();
 (async()=>{const timer=setTimeout(()=>{if(!S.loaded)status('Die Daten laden gerade nicht. Prüf die Verbindung oder öffne den Tracker neu.')},10000);
  let db=null;try{db=localDB()}catch(err){db=null}
  if(!db){clearTimeout(timer);status('Speichern ist in diesem Browser nicht möglich. Privater Modus? Dann bitte normal öffnen.');return}
- S.db=db;
+ S.db=db;initSync();
  db.collection('foods').onSnapshot(s=>{S.loaded=true;clearTimeout(timer);status('');S.foods={};s.docs.forEach(d=>S.foods[d.id]={id:d.id,...d.data()});renderChips();renderSel();renderRes();if(S.tab==='lm')renderFoods()},()=>status('Die Lebensmittel konnten nicht geladen werden.'));
  db.collection('templates').onSnapshot(s=>{S.tpl={};s.docs.forEach(d=>S.tpl[d.id]={id:d.id,...d.data()});renderChips()},()=>{});
  db.collection('weights').onSnapshot(s=>{S.weights={};s.docs.forEach(d=>{const v=d.data();if(v&&v.kg)S.weights[d.id]={kg:+v.kg}});renderTab()},()=>{});

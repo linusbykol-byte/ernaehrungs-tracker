@@ -6,9 +6,18 @@ Persönliche Tracking-App für Kalorien, Makros, Mikronährstoffe, Gewichtstrend
 - **iPhone:** in Safari öffnen → Teilen → „Zum Home-Bildschirm“
 - **Android:** in Chrome öffnen → Menü → „App installieren“
 
-Neue Versionen werden beim Öffnen automatisch geladen. Die Daten liegen lokal auf dem Gerät (Sicherung unter „Mehr“ → „Daten sichern“). In diesem Repository liegen keine persönlichen Daten.
+Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository liegen keine persönlichen Daten.
+
+## Daten und Abgleich zwischen Geräten
+- Die App speichert alles zuerst lokal und funktioniert auch offline.
+- Unter „Mehr“ → „Konto & Abgleich“ meldest du dich per E-Mail-Link an (kein Passwort). Danach werden alle Daten mit **Supabase** (Projekt `ernaehrungs-tracker`, Region Frankfurt `eu-central-1`) abgeglichen, auch live zwischen offenen Geräten.
+- Nutzt du die App vom iPhone-Home-Bildschirm, öffnet der Link Safari statt der App: dann den **Code aus der Mail** in der App eingeben.
+- Konflikte: der zuletzt geänderte Stand gewinnt. Gelöschtes wird als gelöscht markiert, damit es überall verschwindet.
+- Tabellen: `foods`, `entries`, `templates`, `weights`, `settings`, jeweils `user_id`, `id`, `data` (JSON), `deleted`, `client_ts`, `updated_at`. Jeder Nutzer sieht nur seine eigenen Zeilen (Row Level Security). Schema: `supabase/migrations/001_init.sql`.
+- Der Schlüssel in `index.html` ist der öffentliche „publishable key“, der in die App gehört. Geschützt sind die Daten durch die Anmeldung und RLS.
 
 ## Dateien
 - `index.html`: die App
-- `sw.js`: Service Worker (Offline-Betrieb, Updates)
+- `sw.js`: Service Worker (Offline-Betrieb, Updates; Datenbank-Anfragen werden nie zwischengespeichert)
+- `supabase/migrations/`: Datenbank-Schema
 - `manifest.webmanifest`, `icons/`: App-Name und Symbole
