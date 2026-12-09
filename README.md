@@ -15,7 +15,7 @@ Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository lie
 
 ## Daten und Abgleich zwischen Geräten
 - Die App speichert alles zuerst lokal und funktioniert auch offline.
-- Unter „Mehr“ → „Konto & Abgleich“ meldest du dich per E-Mail-Link an (kein Passwort). Danach werden alle Daten mit **Supabase** (Projekt `ernaehrungs-tracker`, Region Frankfurt `eu-central-1`) abgeglichen, auch live zwischen offenen Geräten.
+- Unter „Profil“ → „Konto & Abgleich“ meldest du dich per E-Mail-Link an (kein Passwort). Danach werden alle Daten mit **Supabase** (Projekt `ernaehrungs-tracker`, Region Frankfurt `eu-central-1`) abgeglichen, auch live zwischen offenen Geräten.
 - **Passwort (empfohlen, v. a. iPhone):** Einmal per Anmeldelink anmelden, unter „Konto & Abgleich“ ein Passwort speichern. Danach auf jedem Gerät, auch in der App vom Home-Bildschirm, direkt mit E-Mail + Passwort anmelden. Ohne eigenen Mailversand schickt Supabase höchstens 2 Anmeldemails pro Stunde.
 - Alternative ohne Passwort: in Safari „Anmeldung für die App kopieren“, in der Home-Bildschirm-App „Einfügen und anmelden“.
 - Konflikte: der zuletzt geänderte Stand gewinnt. Gelöschtes wird als gelöscht markiert, damit es überall verschwindet.
