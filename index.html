@@ -12,7 +12,7 @@
    PICTURE: Verlaufs-Score-Ring in großer Tageskarte, Makros in eigenen Farben
    COLOUR+TYPE: neutrales Grau/Schwarz, Karten weiß/anthrazit, Graustufen, Inter
    LAYOUT: Tageskarte oben, Pillen-Tabs, je Tab Karten im Raster */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0d0f14,#f4f5f8);--mut:light-dark(#6b7080,#8e93a3);--line:light-dark(#ececef,#26262b);--card:light-dark(#f6f6f8,#141416);--field:light-dark(#ececf0,#222226);--g:light-dark(#0d0f14,#f4f5f8);--gi:light-dark(#fff,#0d0f14);--acc:light-dark(#0d0f14,#f4f5f8);--ok:light-dark(#0d0f14,#f4f5f8);--kc:light-dark(#0d0f14,#f4f5f8);--pr:light-dark(#0d0f14,#f4f5f8);--ch:light-dark(#555a66,#b4b8c2);--ft:light-dark(#8d929e,#80848f);--fi:light-dark(#b9bdc7,#5a5e68);--sa:light-dark(#cfd2da,#44474f);--mi:light-dark(#3a3e48,#d0d3da);--sh:0 0 0 transparent}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#0d0f14,#f4f5f8);--mut:light-dark(#6b7080,#8e93a3);--line:light-dark(#ececef,#26262b);--card:light-dark(#f6f6f8,#141416);--field:light-dark(#ececf0,#222226);--g:light-dark(#0d0f14,#f4f5f8);--gi:light-dark(#fff,#0d0f14);--acc:light-dark(#0d0f14,#f4f5f8);--ok:light-dark(#0d0f14,#f4f5f8);--kc:light-dark(#0d0f14,#f4f5f8);--pr:light-dark(#2f6fed,#5b93ff);--ch:light-dark(#f2a300,#ffc23d);--ft:light-dark(#e5487a,#ff6f9a);--fi:light-dark(#17a673,#3ccf95);--sa:light-dark(#9aa0ab,#6c717c);--over:light-dark(#e5372b,#ff5a4f);--mi:light-dark(#3a3e48,#d0d3da);--sh:0 0 0 transparent}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,-apple-system,sans-serif;font-feature-settings:'cv11','ss01';-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
@@ -33,9 +33,16 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
 .dnav input{font-weight:500}
 .sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:30px;align-items:center;background:var(--card);border-radius:28px;padding:24px;box-shadow:var(--sh)}
 .ring{position:relative;width:150px;height:150px}
-.ring svg{width:100%;height:100%;transform:rotate(-90deg)}#ringArc{stroke:var(--ink)}.ring circle{transition:stroke-dasharray .5s}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{transition:stroke-dasharray .5s,stroke-dashoffset .5s}
+.ring.over b,.ring.over small{color:var(--over)}
+.kline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--field);font-size:13px;font-weight:600}
+.pill.left{background:var(--ink);color:var(--bg)}.pill.over{background:var(--over);color:#fff}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;display:inline-block}
+.mb .l span:first-child{display:inline-flex;align-items:center;gap:6px}
+.mb .l small{color:var(--mut);font-weight:500}
 .ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
-.ring b{font-size:44px;line-height:1;font-weight:650;letter-spacing:-.025em}.ring small{font-size:13px;color:var(--mut)}
+.ring b{font-size:36px;line-height:1;font-weight:650;letter-spacing:-.025em}.ring small{font-size:13px;color:var(--mut)}
 .kc{font-size:clamp(30px,5vw,46px);font-weight:650;line-height:1.05;letter-spacing:-.025em}
 .kc span{font-size:16px;font-weight:500;color:var(--mut);letter-spacing:0}
 .mac{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:14px}
@@ -49,8 +56,8 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}
  <div class="bar1"><h1 id="ttl">Übersicht</h1>
   <div class="dnav"><button id="prev" aria-label="Vorheriger Tag">‹</button><input type="date" id="date" aria-label="Datum"><button id="next" aria-label="Nächster Tag">›</button><button id="today">Heute</button></div></div>
 </div></header><div class="wrap sumw" id="sumWrap"><div class="sum">
-  <div class="ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--ink)"/><stop offset="1" stop-color="var(--ink)"/></linearGradient></defs><circle cx="60" cy="60" r="52" fill="none" stroke="var(--field)" stroke-width="11"/><circle id="ringArc" cx="60" cy="60" r="52" fill="none" stroke="url(#rg)" stroke-width="11" stroke-linecap="round" stroke-dasharray="0 327"/></svg><div class="in"><b id="score">0</b><small id="scoreL">Tages-Score</small></div></div>
-  <div><div class="kc num" id="kc">0 <span>/ 3.000 kcal</span></div><div class="mac" id="mac"></div></div>
+  <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--field)" stroke-width="12"/><g id="ringSeg"></g></svg><div class="in"><b id="kLeft" class="num">0</b><small id="kLeftL">kcal fehlen</small></div></div>
+  <div><div class="kc num" id="kc">0 <span>/ 3.000 kcal</span></div><div class="kline" id="kline"></div><div class="mac" id="mac"></div></div>
  </div></div>
 
 <style>
@@ -288,7 +295,7 @@ let tt;function toast(m,undo){const el=$('#toast');el.innerHTML=`<span>${esc(m)}
 function need(){if(!S.db){toast('Speichern ist gerade nicht möglich.');return false}return true}
 function totals(list){const t={};KEYS.forEach(k=>t[k]=0);list.forEach(e=>{const f=fac(e.basis,e.amount);KEYS.forEach(k=>t[k]+=(+(e.n||{})[k]||0)*f)});return t}
 function scoreOf(t,g){const r=g.kcal?t.kcal/g.kcal:0;const s1=Math.max(0,1-Math.abs(1-r)*2),s2=Math.min(1,t.p/(g.p||1)),s3=Math.min(1,t.fi/(g.fi||1));const s4=M.reduce((a,x)=>a+Math.min(1,t[x.k]/(g[x.k]||1)),0)/M.length;return Math.round(s1*30+s2*30+s3*10+s4*30)}
-function bar(l,v,g,u,limit,c){const p=g?v/g*100:0,d=g<30?1:0;return `<div class="mb"${c?` style="--c:var(--${c})"`:''}><div class="l"><span>${esc(l)}</span><span class="num">${fmt(v,d)} / ${fmt(g,d)} ${u}</span></div><div class="track"><i class="${limit&&v>g?'over':''}" style="width:${Math.min(100,p).toFixed(1)}%"></i></div></div>`}
+function bar(l,v,g,u,limit,c,extra){const p=g?v/g*100:0,d=g<30?1:0;return `<div class="mb"${c?` style="--c:var(--${c})"`:''}><div class="l"><span>${c?'<i class="dot"></i>':''}${esc(l)}${extra?` <small>· ${esc(extra)}</small>`:''}</span><span class="num">${fmt(v,d)} / ${fmt(g,d)} ${u}</span></div><div class="track"><i class="${limit&&v>g?'over':''}" style="width:${Math.min(100,p).toFixed(1)}%"></i></div></div>`}
 function byDate(){const m={};S.all.forEach(e=>(m[e.date]=m[e.date]||[]).push(e));return m}
 const dayE=()=>S.all.filter(e=>e.date===S.date);
 
@@ -319,10 +326,16 @@ function lineChart(id,ser,axis){const svg=document.getElementById(id);draws[id]=
 
 /* Kopfband */
 function renderSum(){const t=totals(dayE()),g=S.goals,sc=scoreOf(t,g);
- $('#score').textContent=sc;$('#scoreL').textContent=sc>=85?'Stark':sc>=65?'Gut dabei':sc>=40?'Ausbaufähig':'Noch Luft';
- $('#ringArc').setAttribute('stroke-dasharray',(sc/100*326.7).toFixed(1)+' 327');
- $('#kc').innerHTML=`${fmt(t.kcal)} <span>/ ${fmt(g.kcal)} kcal · ${t.kcal<=g.kcal?'noch '+fmt(g.kcal-t.kcal):fmt(t.kcal-g.kcal)+' drüber'}</span>`;
- $('#mac').innerHTML=bar('Eiweiß',t.p,g.p,'g',0,'pr')+bar('Kohlenhydrate',t.c,g.c,'g',0,'ch')+bar('Fett',t.f,g.f,'g',0,'ft')+bar('Ballaststoffe',t.fi,g.fi,'g',0,'fi')+bar('Salz (max.)',t.salt,g.salt,'g',true,'sa');
+ const C=2*Math.PI*52,kp=t.p*4,kc=t.c*4,kf=t.f*9,km=kp+kc+kf,fill=g.kcal?Math.min(1,t.kcal/g.kcal):0,over=t.kcal>g.kcal,left=Math.round(g.kcal-t.kcal);
+ const share=x=>km?x/km:0;let off=0,seg='';
+ [['pr',kp],['ch',kc],['ft',kf]].forEach(([c,v])=>{const len=share(v)*fill*C;if(len<0.5)return;seg+=`<circle cx="60" cy="60" r="52" fill="none" stroke="var(--${c})" stroke-width="12" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;off+=len});
+ $('#ringSeg').innerHTML=seg;$('.ring').classList.toggle('over',over);
+ $('#kLeft').textContent=over?'+'+fmt(-left):fmt(left);$('#kLeftL').textContent=over?'kcal drüber':'kcal fehlen';
+ const pc=x=>Math.round(share(x)*100);
+ $('#kc').innerHTML=`${fmt(t.kcal)} <span>/ ${fmt(g.kcal)} kcal</span>`;
+ const kl=$('#kline');if(kl)kl.innerHTML=`<span class="pill ${over?'over':'left'}">${g.kcal?Math.round(t.kcal/g.kcal*100):0} % vom Ziel</span>`+`<span class="pill">Score ${sc} · ${sc>=85?'Stark':sc>=65?'Gut dabei':sc>=40?'Ausbaufähig':'Noch Luft'}</span>`;
+ const mk=(l,v,gg,c,kk)=>bar(l,v,gg,'g',0,c,km?`${pc(kk)} % der kcal`:'');
+ $('#mac').innerHTML=mk('Eiweiß',t.p,g.p,'pr',kp)+mk('Kohlenhydrate',t.c,g.c,'ch',kc)+mk('Fett',t.f,g.f,'ft',kf)+bar('Ballaststoffe',t.fi,g.fi,'g',0,'fi')+bar('Salz (max.)',t.salt,g.salt,'g',true,'sa');
  $('#mic').innerHTML=M.map(x=>bar(x.l,t[x.k],g[x.k],x.u)).join('')}
 
 /* Übersicht */
@@ -475,7 +488,7 @@ $('#fform').addEventListener('click',async e=>{const id=e.target.id;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').hidden=true});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.5.0';
+const APPVER='1.6.0';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
