@@ -8,6 +8,11 @@ Persönliche Tracking-App für Kalorien, Makros, Mikronährstoffe, Gewichtstrend
 
 Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository liegen keine persönlichen Daten.
 
+## Barcode scannen
+- „Barcode“ im Tagebuch oder unter Lebensmittel: Kamera auf den Strichcode halten, alternativ Foto vom Barcode oder Nummer eintippen.
+- Schon gespeicherte Produkte (gleicher Barcode) werden sofort zum Eintragen ausgewählt.
+- Neue Produkte: Nährwerte kommen von [Open Food Facts](https://world.openfoodfacts.org) (frei, von Nutzern gepflegt) und landen zum Prüfen im Lebensmittel-Formular. Nach dem Speichern ist der Barcode hinterlegt.
+
 ## Daten und Abgleich zwischen Geräten
 - Die App speichert alles zuerst lokal und funktioniert auch offline.
 - Unter „Mehr“ → „Konto & Abgleich“ meldest du dich per E-Mail-Link an (kein Passwort). Danach werden alle Daten mit **Supabase** (Projekt `ernaehrungs-tracker`, Region Frankfurt `eu-central-1`) abgeglichen, auch live zwischen offenen Geräten.
