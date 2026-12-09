@@ -508,7 +508,7 @@ $('#phOut').addEventListener('click',async e=>{if(e.target.id!=='phAdd'||!need()
  try{for(const x of it)await addEntry({id:x.foodId,name:x.name,brand:x.brand,basis:x.basis,n:x.n},x.amount,meal);$('#ph').hidden=true;goTab('tag');toast(`${it.length} Positionen in ${meal} eingetragen.`)}catch(err){toast('Eintragen fehlgeschlagen.')}});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.1.0';
+const APPVER='1.2.0';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
@@ -565,6 +565,8 @@ function startSync(){const u=Sync.user;
  Sync.ch.subscribe(st=>{if(st==='SUBSCRIBED')syncNow()});
  syncNow()}
 function stopSync(){if(Sync.ch&&Sync.sb)Sync.sb.removeChannel(Sync.ch);Sync.ch=null}
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const STANDALONE=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 function renderSync(){const box=$('#syncBox');if(!box)return;let h='';
  const card=t=>`<p class="sub" style="font-size:14px;margin:4px 0 10px">${t}</p>`;
  if(!SUPA_URL)h=card('Der Abgleich zwischen Geräten ist noch nicht eingerichtet. Deine Daten liegen nur auf diesem Gerät.');
@@ -572,11 +574,12 @@ function renderSync(){const box=$('#syncBox');if(!box)return;let h='';
  else if(Sync.user){const open=Object.keys(meta.q).length;
   const st=!navigator.onLine?'Offline: Änderungen werden abgeglichen, sobald du wieder Netz hast.':Sync.pulling||Sync.pushing?'Wird abgeglichen …':Sync.err?'Abgleich fehlgeschlagen: '+esc(Sync.err):Sync.last?'Zuletzt abgeglichen um '+Sync.last.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.':'';
   h=card(`Angemeldet als <b>${esc(Sync.user.email||'')}</b>. Deine Daten sind auf allen Geräten gleich, auf denen du angemeldet bist.<br>${st}${open&&!Sync.pushing?` (${open} Änderung${open>1?'en':''} offen)`:''}`)+
-   `<div class="row"><button class="btn" id="syNow">Jetzt abgleichen</button><button class="btn ghost" id="syOut">Abmelden</button></div>`}
- else if(Sync.step==='code')h=card(`Mail an <b>${esc(Sync.mail)}</b> ist unterwegs. Tipp auf den Link in der Mail, dann bist du angemeldet. Steht in der Mail ein Code, kannst du ihn auch hier eingeben.`)+
-   `<label class="f" for="syCode">Code aus der Mail (falls vorhanden)</label><input class="t" id="syCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><div class="row" style="margin-top:10px"><button class="btn" id="syVerify">Anmelden</button><button class="btn ghost" id="syBack">Andere E-Mail</button></div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
+   `<div class="row"><button class="btn" id="syNow">Jetzt abgleichen</button><button class="btn ghost" id="syOut">Abmelden</button></div>`+
+   (IOS&&!STANDALONE()?`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line,rgba(127,127,127,.25))"><p class="sub" style="font-size:14px;margin:0 0 10px"><b>App vom Home-Bildschirm verbinden:</b> Tipp auf den Knopf, öffne dann die App vom Home-Bildschirm und füge die Anmeldung dort ein. Safari wird dabei abgemeldet, die App übernimmt.</p><button class="btn" id="syHand">Anmeldung für die App kopieren</button>${Sync.hand?`<p class="sub" style="font-size:13px;margin:10px 0 4px">Falls das Kopieren nicht geklappt hat, markier diesen Text und kopier ihn:</p><textarea class="t" readonly rows="2" style="width:100%;font-size:13px">${esc(Sync.hand)}</textarea>`:''}</div>`:'')}
+ else if(Sync.step==='code')h=card(STANDALONE()?`Mail an <b>${esc(Sync.mail)}</b> ist unterwegs. Der Link darin öffnet Safari. Tipp dort unter „Mehr“ auf <b>„Anmeldung für die App kopieren“</b>, komm hierher zurück und füg sie unten ein.`:`Mail an <b>${esc(Sync.mail)}</b> ist unterwegs. Tipp auf den Link in der Mail, dann bist du angemeldet.`)+
+   `<label class="f" for="syCode">${STANDALONE()?'Anmeldung aus Safari einfügen':'Anmeldung aus Safari oder Code aus der Mail (falls vorhanden)'}</label><input class="t" id="syCode" autocomplete="one-time-code" autocapitalize="off" spellcheck="false"><div class="row" style="margin-top:10px"><button class="btn" id="syVerify">Anmelden</button><button class="btn ghost" id="syBack">Andere E-Mail</button></div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
  else h=card('Melde dich mit deiner E-Mail an, dann sind deine Daten auf Handy und Computer gleich. Du bekommst einen Anmeldelink, ein Passwort brauchst du nicht.')+
-   `<label class="f" for="syMail">E-Mail</label><input class="t" id="syMail" type="email" inputmode="email" autocomplete="email" value="${esc(Sync.mail)}"><div class="row" style="margin-top:10px"><button class="btn" id="sySend">Anmeldelink senden</button></div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
+   `<label class="f" for="syMail">E-Mail</label><input class="t" id="syMail" type="email" inputmode="email" autocomplete="email" value="${esc(Sync.mail)}"><div class="row" style="margin-top:10px"><button class="btn" id="sySend">Anmeldelink senden</button>${STANDALONE()?'<button class="btn ghost" id="syPaste">Anmeldung schon kopiert</button>':''}</div>`+(Sync.err?`<p class="msg">${esc(Sync.err)}</p>`:'');
  box.innerHTML=h}
 function initSync(){S.db.setHook(markLocal);renderSync();if(!SUPA_URL)return;
  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
@@ -595,9 +598,18 @@ function initSync(){S.db.setHook(markLocal);renderSync();if(!SUPA_URL)return;
   if(id==='sySend'){const m=$('#syMail').value.trim();if(!/^\S+@\S+\.\S+$/.test(m)){toast('Bitte eine gültige E-Mail eingeben.');return}e.target.disabled=true;Sync.mail=m;
    const{error}=await Sync.sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
    if(error){Sync.err=/rate|seconds/i.test(error.message)?'Bitte kurz warten, bevor du einen neuen Link anforderst.':errTxt(error);e.target.disabled=false}else{Sync.err='';Sync.step='code'}renderSync()}
-  if(id==='syVerify'){const c=$('#syCode').value.replace(/\D/g,'');if(c.length<6){toast('Bitte den Code aus der Mail eingeben.');return}e.target.disabled=true;
-   const{error}=await Sync.sb.auth.verifyOtp({email:Sync.mail,token:c,type:'email'});
-   if(error){Sync.err='Der Code stimmt nicht oder ist abgelaufen.';renderSync()}else{Sync.step='mail';Sync.err=''}}
+  if(id==='syVerify'){const raw=$('#syCode').value.trim();e.target.disabled=true;let error;
+   const m=raw.match(/ET1:(\S+)/);
+   if(m)({error}=await Sync.sb.auth.refreshSession({refresh_token:m[1]}));
+   else{const c=raw.replace(/\D/g,'');if(c.length<6){toast('Bitte die kopierte Anmeldung einfügen.');e.target.disabled=false;return}({error}=await Sync.sb.auth.verifyOtp({email:Sync.mail,token:c,type:'email'}))}
+   if(error){Sync.err=m?'Diese Anmeldung ist nicht mehr gültig. Hol dir in Safari eine neue.':'Der Code stimmt nicht oder ist abgelaufen.';renderSync()}else{Sync.step='mail';Sync.err=''}}
+  if(id==='syPaste'){Sync.step='code';Sync.err='';renderSync()}
+  if(id==='syHand'){const{data}=await Sync.sb.auth.getSession();const ses=data&&data.session;if(!ses){toast('Bitte zuerst anmelden.');return}
+   await push();const code='ET1:'+ses.refresh_token;let copied=false;try{await navigator.clipboard.writeText(code);copied=true}catch(err){}
+   /* Safari nur lokal abmelden, damit die App die Anmeldung allein weiterführt */
+   await Sync.sb.auth.signOut({scope:'local'});Sync.hand=copied?'':code;Sync.step='mail';
+   toast(copied?'Kopiert. Jetzt die App vom Home-Bildschirm öffnen und einfügen.':'Bitte den angezeigten Text kopieren.');renderSync();
+   if(!copied){const box=$('#syncBox');box.innerHTML+=`<p class="sub" style="font-size:13px;margin:10px 0 4px">Diesen Text kopieren und in der App einfügen:</p><textarea class="t" readonly rows="2" style="width:100%;font-size:13px">${esc(code)}</textarea>`}}
   if(id==='syBack'){Sync.step='mail';Sync.err='';renderSync()}
   if(id==='syNow')syncNow();
   if(id==='syOut'){await push();await Sync.sb.auth.signOut();Sync.step='mail';toast('Abgemeldet. Die Daten bleiben auf diesem Gerät.')}});

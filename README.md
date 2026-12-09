@@ -11,7 +11,7 @@ Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository lie
 ## Daten und Abgleich zwischen Geräten
 - Die App speichert alles zuerst lokal und funktioniert auch offline.
 - Unter „Mehr“ → „Konto & Abgleich“ meldest du dich per E-Mail-Link an (kein Passwort). Danach werden alle Daten mit **Supabase** (Projekt `ernaehrungs-tracker`, Region Frankfurt `eu-central-1`) abgeglichen, auch live zwischen offenen Geräten.
-- Hinweis iPhone-Home-Bildschirm: Der Link aus der Mail öffnet Safari, nicht die installierte App. Die App kann zusätzlich einen Code aus der Mail annehmen; dafür muss in Supabase ein eigener Mailversand (SMTP) eingerichtet und `{{ .Token }}` in die Vorlage „Magic link or OTP“ eingefügt werden.
+- **iPhone-Home-Bildschirm:** Der Link aus der Mail öffnet Safari, nicht die installierte App. Darum: in der App „Anmeldelink senden“, Link antippen (Safari ist dann angemeldet), in Safari unter „Mehr“ auf „Anmeldung für die App kopieren“ tippen, zurück in die App und einfügen. Safari wird dabei nur lokal abgemeldet, die App übernimmt die Anmeldung.
 - Konflikte: der zuletzt geänderte Stand gewinnt. Gelöschtes wird als gelöscht markiert, damit es überall verschwindet.
 - Tabellen: `foods`, `entries`, `templates`, `weights`, `settings`, jeweils `user_id`, `id`, `data` (JSON), `deleted`, `client_ts`, `updated_at`. Jeder Nutzer sieht nur seine eigenen Zeilen (Row Level Security). Schema: `supabase/migrations/001_init.sql`.
 - Der Schlüssel in `index.html` ist der öffentliche „publishable key“, der in die App gehört. Geschützt sind die Daten durch die Anmeldung und RLS.
