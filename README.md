@@ -9,7 +9,7 @@ Persönliche Tracking-App für Kalorien, Makros, Mikronährstoffe, Gewichtstrend
 Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository liegen keine persönlichen Daten.
 
 ## Barcode scannen
-- „Barcode“ im Tagebuch oder unter Lebensmittel: Kamera auf den Strichcode halten, alternativ Foto vom Barcode oder Nummer eintippen.
+- „Barcode“ im Plus-Menü, im Tagebuch oder unter Lebensmittel: Kamera auf den Strichcode halten, alternativ Foto vom Barcode oder Nummer eintippen.
 - Schon gespeicherte Produkte (gleicher Barcode) werden sofort zum Eintragen ausgewählt.
 - Neue Produkte: Nährwerte kommen von [Open Food Facts](https://world.openfoodfacts.org) (frei, von Nutzern gepflegt) und landen zum Prüfen im Lebensmittel-Formular. Nach dem Speichern ist der Barcode hinterlegt.
 
