@@ -14,7 +14,8 @@ Neue Versionen werden beim Öffnen automatisch geladen. In diesem Repository lie
 - Neue Produkte: Nährwerte kommen von [Open Food Facts](https://world.openfoodfacts.org) (frei, von Nutzern gepflegt) und landen zum Prüfen im Lebensmittel-Formular. Nach dem Speichern ist der Barcode hinterlegt.
 
 ## Mikronährstoffe automatisch ergänzen
-- Fehlen bei einem Lebensmittel Mikros, erkennt die App am Namen, was es ist (z. B. „Weidemilch“ → Milch), und rechnet mit typischen Werten pro 100 g. Getreide, Brot, Hülsenfrüchte und Kartoffeln werden über die Kalorien auf roh/gekocht angepasst.
+- Erfasst werden Vitamin D, A, C, E, K, B1, B2, B6, B12, Folat sowie Magnesium, Zink, Eisen, Calcium und Kalium.
+- Fehlen bei einem Lebensmittel Mikros (auch einzelne), erkennt die App am Namen, was es ist (z. B. „Weidemilch“ → Milch), und rechnet mit typischen Werten pro 100 g. Getreide, Brot, Hülsenfrüchte und Kartoffeln werden über die Kalorien auf roh/gekocht angepasst.
 - Läuft lokal ohne KI-Dienst und ohne Kosten. Im Lebensmittel-Formular lassen sich die Werte mit „Werte eintragen“ fest übernehmen.
 
 ## Rezepte
