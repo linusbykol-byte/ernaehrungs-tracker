@@ -105,7 +105,7 @@ label.f .dot{margin-right:6px;vertical-align:1px}
  <div class="card"><h3>Gewichtstrend</h3><div id="wStat"></div><div class="spark"><svg id="wSpark"></svg></div>
   <div class="row" style="margin-top:8px"><div><label class="f" for="wq" style="margin-top:0">Gewicht heute (kg)</label><input class="t" id="wq" inputmode="decimal" placeholder="z. B. 70,4"></div><button class="btn" id="wqSave">Speichern</button></div></div>
  <div class="card"><h3>Energieverbrauch</h3><div id="eStat"></div></div>
- <div class="card"><h3>Mikronährstoffe am gewählten Tag</h3><p class="sub" style="margin:2px 0 0">Ungefähre Bilanz aus geschätzten Werten</p><div class="mic" id="mic"></div></div>
+ <div class="card"><h3>Mikronährstoffe am gewählten Tag</h3><p class="sub" style="margin:2px 0 0">Ungefähre Bilanz. Fehlende Werte ergänzt die App mit typischen Werten, wenn sie das Lebensmittel erkennt.</p><div class="mic" id="mic"></div></div>
 </div></section>
 
 <style>
@@ -316,7 +316,95 @@ const S={db:null,sample:null,date:ymd(new Date()),foods:{},all:[],win:null,tpl:{
 function status(m){$('#status').innerHTML=m?`<div class="msg">${esc(m)}</div>`:''}
 let tt;function toast(m,undo){const el=$('#toast');el.innerHTML=`<span>${esc(m)}</span>`+(undo?'<button id="undo">Rückgängig</button>':'');el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),undo?6500:2800);if(undo)$('#undo').onclick=()=>{undo();el.classList.remove('on')}}
 function need(){if(!S.db){toast('Speichern ist gerade nicht möglich.');return false}return true}
-function totals(list){const t={};KEYS.forEach(k=>t[k]=0);list.forEach(e=>{const f=fac(e.basis,e.amount);KEYS.forEach(k=>t[k]+=(+(e.n||{})[k]||0)*f)});return t}
+/* Mikro-Erkennung: fehlen bei einem Lebensmittel die Mikronährstoffe, erkennt die App am Namen, was es ist,
+   und rechnet mit typischen Werten pro 100 g (Richtwerte aus gängigen Nährwerttabellen). Läuft lokal, kostenlos. */
+const MREF=[
+ // l: Anzeigename, k: Stichwörter, v: [Vit. D µg, Mg mg, Zn mg, Fe mg, Ca mg, K mg, B12 µg], kc: kcal der Referenz (für Skalierung), sc: nach kcal skalieren, pc: Gewicht pro Stück
+ {l:'Milch',k:['milch','vollmilch','weidemilch','heumilch','buttermilch'],v:[0.08,11,0.4,0.03,120,150,0.4]},
+ {l:'Haferdrink',k:['hafermilch','haferdrink','oat'],v:[0.75,5,0.2,0.1,120,40,0.38]},
+ {l:'Mandeldrink',k:['mandelmilch','mandeldrink'],v:[0.75,6,0.1,0.1,120,40,0.38]},
+ {l:'Sojadrink',k:['sojamilch','sojadrink'],v:[0.75,15,0.2,0.4,120,120,0.38]},
+ {l:'Kokosmilch',k:['kokosmilch'],v:[0,37,0.7,1.6,16,220,0]},
+ {l:'Joghurt',k:['joghurt','jogurt','kefir','ayran'],v:[0.06,12,0.5,0.05,120,155,0.4]},
+ {l:'Skyr / Quark',k:['skyr','quark','hüttenkäse','huettenkaese','cottage'],v:[0,11,0.5,0.1,90,130,0.6]},
+ {l:'Hartkäse',k:['käse','kaese','gouda','emmentaler','parmesan','cheddar','bergkäse','tilsiter','edamer','gruyère'],v:[0.3,30,3.5,0.3,750,100,1.5]},
+ {l:'Mozzarella',k:['mozzarella','burrata'],v:[0.2,20,2.9,0.4,400,76,1.4]},
+ {l:'Feta',k:['feta','hirtenkäse','schafskäse'],v:[0.4,19,2.9,0.6,490,62,1.7]},
+ {l:'Frischkäse',k:['frischkäse','frischkaese','mascarpone','ricotta'],v:[0.2,9,0.5,0.1,80,130,0.3]},
+ {l:'Butter',k:['butter','ghee','butterschmalz'],v:[1.2,2,0.1,0.02,24,24,0.2]},
+ {l:'Sahne',k:['sahne','schmand','crème fraîche','creme fraiche','saure sahne'],v:[0.4,7,0.3,0.03,70,95,0.2]},
+ {l:'Ei',k:['ei','eier','eigelb','rührei','spiegelei'],v:[2.0,12,1.3,1.8,56,138,0.9],pc:60},
+ {l:'Eiklar',k:['eiklar','eiweiß flüssig','eiweiss fluessig'],v:[0,11,0.03,0.1,7,163,0.1]},
+ {l:'Rindfleisch',k:['rind','hack','hackfleisch','steak','burger','patty','gulasch','roastbeef','beef'],v:[0.2,20,4.5,2.2,10,320,2.0]},
+ {l:'Schweinefleisch',k:['schwein','schnitzel','kotelett','bacon','speck','schinken','salami','wurst','bratwurst','mett'],v:[0.5,22,2.5,1.0,8,350,0.8]},
+ {l:'Geflügel',k:['hähnchen','haehnchen','huhn','hühnchen','chicken','pute','truthahn','geflügel','gefluegel'],v:[0.2,28,1.0,0.7,12,330,0.4]},
+ {l:'Lamm',k:['lamm'],v:[0.1,23,4.0,1.8,10,310,2.3]},
+ {l:'Leber',k:['leber'],v:[1.2,18,5.0,7.0,6,300,60]},
+ {l:'Lachs',k:['lachs','salmon','forelle'],v:[11,29,0.4,0.3,12,360,3.2]},
+ {l:'Thunfisch',k:['thunfisch','tuna'],v:[4,30,0.6,1.0,10,300,3.0]},
+ {l:'Hering / Makrele',k:['hering','makrele','matjes','sardine','sardellen'],v:[16,30,0.6,1.1,30,320,9.0]},
+ {l:'Weißfisch',k:['kabeljau','seelachs','alaska','pangasius','dorsch','fischstäbchen','fisch'],v:[1,28,0.4,0.3,15,350,1.0]},
+ {l:'Garnelen',k:['garnele','shrimp','scampi'],v:[0.1,35,1.3,0.5,70,170,1.1]},
+ {l:'Haferflocken',k:['hafer','haferflocken','porridge','oats','müsli','muesli','granola'],v:[0,130,3.6,4.2,50,400,0],kc:370,sc:1},
+ {l:'Vollkornnudeln',k:['vollkornnudel','vollkornpasta','vollkornspaghetti'],v:[0,120,2.5,3.5,35,300,0],kc:350,sc:1},
+ {l:'Nudeln',k:['nudel','pasta','spaghetti','penne','fusilli','tagliatelle','makkaroni','gnocchi','spätzle'],v:[0,50,1.4,1.5,20,200,0],kc:355,sc:1},
+ {l:'Vollkornreis',k:['vollkornreis','naturreis','brauner reis'],v:[0,140,2.0,1.5,10,250,0],kc:360,sc:1},
+ {l:'Reis',k:['reis','basmati','jasmin','risotto','sushi'],v:[0,25,1.1,0.8,10,110,0],kc:350,sc:1},
+ {l:'Buchweizen',k:['buchweizen'],v:[0,230,2.4,2.2,18,460,0],kc:346,sc:1},
+ {l:'Quinoa',k:['quinoa'],v:[0,197,3.1,4.6,47,563,0],kc:368,sc:1},
+ {l:'Hirse',k:['hirse','couscous','bulgur'],v:[0,114,1.7,3.0,8,195,0],kc:360,sc:1},
+ {l:'Vollkornbrot',k:['vollkorn','roggen','pumpernickel','dinkelvollkorn','knäcke','knaecke','phoenix','körnerbrot','koernerbrot'],v:[0,60,1.8,2.2,30,250,0],kc:220,sc:1},
+ {l:'Brot / Brötchen',k:['brot','brötchen','broetchen','toast','baguette','ciabatta','wrap','tortilla','bagel','semmel'],v:[0,25,0.8,1.2,40,120,0],kc:260,sc:1},
+ {l:'Dinkel-Pops / Cornflakes',k:['pops','cornflakes','flakes','cerealien','crunchy'],v:[0,60,1.5,2.5,20,200,0],kc:380,sc:1},
+ {l:'Linsen',k:['linse','dal'],v:[0,47,3.3,6.5,35,677,0],kc:352,sc:1},
+ {l:'Kichererbsen',k:['kichererbse','hummus','falafel'],v:[0,48,1.5,2.9,49,291,0],kc:164,sc:1},
+ {l:'Bohnen',k:['kidney','bohnen','weiße bohnen','schwarze bohnen','edamame'],v:[0,45,1.0,2.9,35,400,0],kc:127,sc:1},
+ {l:'Tofu',k:['tofu','tempeh','seitan'],v:[0,30,0.8,2.5,200,120,0]},
+ {l:'Mandeln',k:['mandel'],v:[0,270,3.1,3.7,270,730,0]},
+ {l:'Walnüsse',k:['walnuss','walnüsse','pekan'],v:[0,158,3.1,2.9,98,441,0]},
+ {l:'Cashews',k:['cashew'],v:[0,292,5.8,6.7,37,660,0]},
+ {l:'Haselnüsse',k:['haselnuss','nutella','nuss-nougat'],v:[0,163,2.5,4.7,114,680,0],kc:628,sc:1},
+ {l:'Erdnüsse',k:['erdnuss','peanut'],v:[0,170,3.3,2.0,50,700,0]},
+ {l:'Nüsse gemischt',k:['nüsse','nuesse','nussmix','studentenfutter','pistazie','macadamia','paranuss'],v:[0,200,3.0,3.0,80,650,0]},
+ {l:'Kürbiskerne',k:['kürbiskern','kuerbiskern'],v:[0,550,7.8,8.8,46,800,0]},
+ {l:'Sonnenblumenkerne',k:['sonnenblumenkern'],v:[0,325,5.0,5.2,78,645,0]},
+ {l:'Chiasamen',k:['chia'],v:[0,335,4.6,7.7,630,407,0]},
+ {l:'Leinsamen',k:['leinsamen'],v:[0,392,4.3,5.7,255,813,0]},
+ {l:'Sesam / Tahin',k:['sesam','tahin','tahini'],v:[0,351,7.8,14.6,975,468,0]},
+ {l:'Zartbitterschokolade',k:['zartbitter','dunkle schokolade','bitterschokolade'],v:[0,230,3.3,12,73,715,0]},
+ {l:'Milchschokolade',k:['schokolade','milchschokolade','schoko'],v:[0,63,2.3,2.4,190,370,0.7]},
+ {l:'Kakaopulver',k:['kakaopulver','backkakao'],v:[0,500,6.8,14,128,1500,0]},
+ {l:'Whey / Proteinpulver',k:['whey','protein','eiweißpulver','eiweisspulver','casein'],v:[0,80,1.8,0.7,450,500,0.5]},
+ {l:'Ahornsirup',k:['ahornsirup'],v:[0,21,1.5,0.1,102,212,0]},
+ {l:'Honig',k:['honig'],v:[0,2,0.2,0.4,6,52,0]},
+ {l:'Datteln',k:['dattel'],v:[0,54,0.4,0.9,64,696,0]},
+ {l:'Kartoffel',k:['kartoffel','pommes','bratkartoffel','kartoffelpüree','püree','rösti','wedges'],v:[0,23,0.3,0.8,12,421,0],kc:77,sc:1},
+ {l:'Süßkartoffel',k:['süßkartoffel','suesskartoffel','sweet potato'],v:[0,25,0.3,0.6,30,337,0],kc:86,sc:1},
+ {l:'Öl / Fett',k:['öl','oel','olivenöl','rapsöl','kokosöl','margarine','schmalz','talg','tallow'],v:[0,0,0,0.1,1,1,0]},
+ {l:'Zucker / Sirup',k:['zucker','sirup','agave'],v:[0,0,0,0,1,2,0]},
+ {l:'Kaffee / Tee',k:['kaffee','espresso','tee','cappuccino'],v:[0,4,0,0.02,2,50,0]},
+ {l:'Orangensaft',k:['orangensaft','o-saft','saft'],v:[0,11,0.05,0.2,11,200,0]},
+];
+const MREF_KEYS=['vd','mg','zn','fe','ca','k','b12'];
+const normN=s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+const hasMicros=n=>!!n&&MREF_KEYS.some(k=>(+n[k]||0)>0);
+const MREF_N=MREF.map(r=>({...r,kn:r.k.map(normN)}));
+let mCache=new Map();
+function microMatch(name){const key=normN(name);if(mCache.has(key))return mCache.get(key);let best=null,bl=0;
+ const words=key.split(/[^a-z0-9]+/).filter(Boolean);
+ const hitW=k=>{const L=k.length;if(k.includes(' '))return key.includes(k);return words.some(w=>w===k||(L>=3&&w.endsWith(k))||(L>=4&&w.startsWith(k))||(L>=6&&w.includes(k)))};
+ MREF_N.forEach(r=>r.kn.forEach(k=>{if(k.length>bl&&hitW(k)){bl=k.length;best=r}}));
+ if(!best){/* sonst: hinterlegtes Obst und Gemüse mit Mikros als Vergleich */const og=Object.values(S.foods||{}).filter(f=>String(f.id||'').startsWith('og-')&&hasMicros(f.n));
+  for(const f of og){const w=normN(f.name).split(/[^a-z]+/).filter(x=>x.length>3)[0];if(w&&key.includes(w)&&w.length>bl){bl=w.length;best={l:f.name,v:MREF_KEYS.map(k=>+f.n[k]||0),kc:+f.n.kcal||0,sc:1}}}}
+ if(best)mCache.set(key,best);return best}
+/* geschätzte Mikros für ein Lebensmittel bzw. einen Eintrag, bezogen auf dessen Basis (100 g, 100 ml oder 1 Stück) */
+function microEst(x){const n=x&&x.n||{};const miss=MREF_KEYS.filter(k=>!((+n[k]||0)>0));if(!miss.length)return null;const r=microMatch((x.name||'')+' '+(x.brand||''));if(!r)return null;
+ let f=1;if(r.sc&&r.kc&&+n.kcal>0)f=Math.min(3,Math.max(.2,+n.kcal/r.kc));
+ if(x.basis==='stk'){const pw=(x.portion&&x.portion.a)||r.pc;if(!pw)return null;f*=pw/100}
+ const o={};MREF_KEYS.forEach((k,i)=>o[k]=miss.includes(k)?Math.round(r.v[i]*f*1000)/1000:0);return{v:o,l:r.l,part:miss.length<MREF_KEYS.length}}
+
+function totals(list){const t={};KEYS.forEach(k=>t[k]=0);let est=[];list.forEach(e=>{const f=fac(e.basis,e.amount);KEYS.forEach(k=>t[k]+=(+(e.n||{})[k]||0)*f);
+  const m=microEst(e);if(m){MREF_KEYS.forEach(k=>t[k]+=m.v[k]*f);est.push(e.name)}});Object.defineProperty(t,'est',{value:est,enumerable:false});return t}
 const scCls=s=>s>=65?'good':s>=40?'mid':'low';
 function scoreOf(t,g){const r=g.kcal?t.kcal/g.kcal:0;const s1=Math.max(0,1-Math.abs(1-r)*2),s2=Math.min(1,t.p/(g.p||1)),s3=Math.min(1,t.fi/(g.fi||1));const s4=M.reduce((a,x)=>a+Math.min(1,t[x.k]/(g[x.k]||1)),0)/M.length;return Math.round(s1*30+s2*30+s3*10+s4*30)}
 function bar(l,v,g,u,limit,c,extra){const p=g?v/g*100:0,d=g<30?1:0;return `<div class="mb"${c?` style="--c:var(--${c})"`:''}><div class="l"><span>${c?'<i class="dot"></i>':''}${esc(l)}${extra?` <small>· ${esc(extra)}</small>`:''}</span><span class="num">${fmt(v,d)} / ${fmt(g,d)} ${u}</span></div><div class="track"><i class="${limit&&v>g?'over':''}" style="width:${Math.min(100,p).toFixed(1)}%"></i></div></div>`}
@@ -360,7 +448,7 @@ function renderSum(){const t=totals(dayE()),g=S.goals,sc=scoreOf(t,g);
  const kl=$('#kline');if(kl)kl.innerHTML=`<span class="pill ${over?'over':'left'}">${g.kcal?Math.round(t.kcal/g.kcal*100):0} % vom Ziel</span>`+`<span class="pill s-${scCls(sc)}">Score ${sc} · ${sc>=85?'Stark':sc>=65?'Gut dabei':sc>=40?'Ausbaufähig':'Noch Luft'}</span>`;
  const mk=(l,v,gg,c,kk)=>bar(l,v,gg,'g',0,c,km?`${pc(kk)} % der kcal`:'');
  $('#mac').innerHTML=mk('Eiweiß',t.p,g.p,'pr',kp)+mk('Kohlenhydrate',t.c,g.c,'ch',kc)+mk('Fett',t.f,g.f,'ft',kf)+bar('Ballaststoffe',t.fi,g.fi,'g',0,'fi')+bar('Salz (max.)',t.salt,g.salt,'g',true,'sa');
- $('#mic').innerHTML=M.map(x=>bar(x.l,t[x.k],g[x.k],x.u)).join('')}
+ $('#mic').innerHTML=M.map(x=>bar(x.l,t[x.k],g[x.k],x.u)).join('')+(t.est&&t.est.length?`<p class="sub" style="font-size:13px;margin:8px 0 0">Typische Werte ergänzt für: ${esc([...new Set(t.est)].join(', '))}</p>`:'')}
 
 /* Übersicht */
 function renderDash(){const by=byDate(),mo=monday(S.date),g=S.goals,days=[];for(let i=0;i<7;i++){const d=shift(mo,i);days.push({d,t:totals(by[d]||[]),has:!!(by[d]&&by[d].length)})}
@@ -384,7 +472,7 @@ function renderRes(){const q=$('#q').value.trim().toLowerCase(),box=$('#res');if
 function renderSel(){const f=S.foods[S.sel],box=$('#selbox');
  if(!f){box.innerHTML='';$('#amtL').textContent='Menge';renderPrev();return}
  const u=unitOf(f.basis);$('#amtL').textContent='Menge in '+(u==='Stk'?'Stück':u);
- box.innerHTML=`<div><b>${esc(f.name)}</b> <span class="sub">${esc(f.brand||'')} · ${fmt((f.n||{}).kcal)} kcal, ${fmt((f.n||{}).p,1)} g Eiweiß pro ${perOf(f.basis)}</span></div>${f.portion?`<button class="btn ghost sm" data-por="${esc(f.portion.a)}">1 ${esc(f.portion.l)} = ${fmt(f.portion.a,1)} ${u}</button>`:''}`;renderPrev()}
+ const me=microEst(f);box.innerHTML=`<div><b>${esc(f.name)}</b> <span class="sub">${esc(f.brand||'')} · ${fmt((f.n||{}).kcal)} kcal, ${fmt((f.n||{}).p,1)} g Eiweiß pro ${perOf(f.basis)}</span>${me?`<div class="sub c-mi" style="font-size:13px">Mikros: typische Werte für ${esc(me.l)}</div>`:''}</div>${f.portion?`<button class="btn ghost sm" data-por="${esc(f.portion.a)}">1 ${esc(f.portion.l)} = ${fmt(f.portion.a,1)} ${u}</button>`:''}`;renderPrev()}
 function renderPrev(){const f=S.foods[S.sel],a=num($('#amt').value);if(!(f&&a>0)){$('#prevv').textContent='';return}const k=fac(f.basis,a),n=f.n||{};$('#prevv').textContent=`= ${fmt(n.kcal*k)} kcal · ${fmt(n.p*k,1)} g Eiweiß · ${fmt(n.c*k,1)} g KH · ${fmt(n.f*k,1)} g Fett`}
 function renderChips(){const r=Object.values(S.foods).filter(f=>f.lastUsed).sort((a,b)=>b.lastUsed-a.lastUsed).slice(0,10);
  $('#recent').innerHTML=r.length?r.map(f=>`<button data-pick="${esc(f.id)}">${esc(f.name)}</button>`).join(''):'<span class="sub">Erscheint, sobald du etwas einträgst.</span>';
@@ -431,10 +519,13 @@ function renderForm(){const box=$('#fform'),e=S.edit;S.delArm=false;
  <div class="row"><div><label class="f" for="ff_basis">Werte pro</label><select class="t" id="ff_basis"><option value="100g">100 g</option><option value="100ml">100 ml</option><option value="stk">1 Stück</option></select></div><div><label class="f" for="ff_src">Quelle</label><select class="t" id="ff_src"><option>Etikett</option><option>Richtwert</option><option>Open Food Facts</option></select></div></div>
  <div class="row"><div><label class="f" for="ff_pl">Portion (optional)</label><input class="t" id="ff_pl" placeholder="z. B. Scheibe" value="${esc(e.portion?.l||'')}"></div><div><label class="f" for="ff_pa">Portion in g / ml</label><input class="t" id="ff_pa" inputmode="decimal" value="${e.portion?.a?esc(fmt(e.portion.a,1)):''}"></div></div>
  <h3 style="margin-top:18px">Nährwerte</h3><div class="fg">${N.map(inp).join('')}</div>
- <h3 style="margin-top:18px">Mikronährstoffe</h3><p class="sub" style="margin:2px 0 0">Stehen selten auf dem Etikett, ungefähre Werte reichen.</p><div class="fg">${M.map(inp).join('')}</div>
+ <h3 style="margin-top:18px">Mikronährstoffe</h3><p class="sub" style="margin:2px 0 0">Stehen selten auf dem Etikett, ungefähre Werte reichen. Bleiben sie leer, rechnet die App mit typischen Werten, sofern sie das Lebensmittel am Namen erkennt.</p><div id="mEstBox"></div><div class="fg">${M.map(inp).join('')}</div>
  <label class="f" for="ff_note">Notiz</label><input class="t" id="ff_note" value="${esc(e.note||'')}">
  <div class="row" style="margin-top:16px"><button class="btn" id="ff_save">Speichern</button><button class="btn ghost" id="ff_cancel">Abbrechen</button>${e.id?'<button class="btn ghost" id="ff_del">Löschen</button>':''}</div></div>`;
- $('#ff_basis').value=e.basis||'100g';$('#ff_src').value=e.src||'Etikett'}
+ $('#ff_basis').value=e.basis||'100g';$('#ff_src').value=e.src||'Etikett';mEstUpd()}
+function mEstUpd(){const box=$('#mEstBox');if(!box)return;const n={};KEYS.forEach(k=>{const el=$('#fn_'+k);n[k]=el?num(el.value):0});
+ const me=microEst({name:$('#ff_name').value,brand:$('#ff_brand').value,basis:$('#ff_basis').value,n,portion:{a:num($('#ff_pa').value)}});
+ box.innerHTML=me?`<p class="sub c-mi" style="font-size:14px;margin:6px 0 0">Erkannt als <b>${esc(me.l)}</b>: Die App ergänzt ${me.part?'die fehlenden':''} Mikros mit typischen Werten. <button class="btn ghost sm" id="mEstFill" type="button">Werte eintragen</button></p>`:(hasMicros(n)?'':'<p class="sub" style="font-size:13px;margin:6px 0 0">Nicht erkannt: ohne eingetragene Werte zählen hier keine Mikros.</p>')}
 
 function renderTab(){if(S.tab==='dash')renderDash();if(S.tab==='woche')renderWeek();if(S.tab==='gew')renderGew();if(S.tab==='lm')renderFoods()}
 function renderAll(){renderSum();renderEntries();renderChips();renderSel();renderRes();renderTab()}
@@ -510,9 +601,14 @@ $('#fform').addEventListener('click',async e=>{const id=e.target.id;
    const fromPh=ed.fromPhoto||ed.fromScan;S.edit=null;renderForm();if(fromPh){S.sel=fid;goTab('tag');renderSel();toast(`${name} gespeichert und zum Eintragen ausgewählt.`)}else toast(`${name} gespeichert.`)}catch(err){toast('Speichern fehlgeschlagen.')}}
  if(id==='ff_del'&&need()){if(!S.delArm){S.delArm=true;e.target.textContent='Wirklich löschen?';return}const f=S.edit;try{await S.db.collection('foods').doc(f.id).delete();S.edit=null;renderForm();toast(`${f.name} gelöscht.`)}catch(err){toast('Löschen fehlgeschlagen.')}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').hidden=true});
+document.addEventListener('input',e=>{if(/^(ff_name|ff_brand|ff_basis|ff_pa|fn_)/.test(e.target.id||''))mEstUpd()});
+document.addEventListener('change',e=>{if(e.target.id==='ff_basis')mEstUpd()});
+document.addEventListener('click',e=>{if(e.target.id!=='mEstFill')return;const n={};KEYS.forEach(k=>{const el=$('#fn_'+k);n[k]=el?num(el.value):0});
+ const me=microEst({name:$('#ff_name').value,brand:$('#ff_brand').value,basis:$('#ff_basis').value,n,portion:{a:num($('#ff_pa').value)}});if(!me)return;
+ MREF_KEYS.forEach(k=>{const el=$('#fn_'+k);if(el&&me.v[k]>0&&!(num(el.value)>0))el.value=fmt(me.v[k],3)});mEstUpd();toast('Typische Werte für '+me.l+' eingetragen. Speichern nicht vergessen.')});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.8.0';
+const APPVER='1.9.0';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
