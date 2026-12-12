@@ -662,7 +662,7 @@ document.addEventListener('click',e=>{if(e.target.id!=='mEstFill')return;const n
  MREF_KEYS.forEach(k=>{const el=$('#fn_'+k);if(el&&me.v[k]>0&&!(num(el.value)>0))el.value=fmt(me.v[k],3)});mEstUpd();toast('Typische Werte für '+me.l+' eingetragen. Speichern nicht vergessen.')});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.10.0';
+const APPVER='1.10.1';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
@@ -789,27 +789,48 @@ const SC={ctl:null,stream:null,timer:null,busy:false,lib:null};
 function zxLib(){if(window.ZXingBrowser)return Promise.resolve(window.ZXingBrowser);if(SC.lib)return SC.lib;
  SC.lib=new Promise((res,rej)=>{const s=document.createElement('script');s.src=ZX_URL;s.onload=()=>window.ZXingBrowser?res(window.ZXingBrowser):rej(new Error('lib'));s.onerror=()=>{SC.lib=null;rej(new Error('lib'))};document.head.appendChild(s)});return SC.lib}
 const scMsg=(t,html)=>{$('#scOut').innerHTML=t?`<p class="${html?'':'sub'}" style="font-size:15px;margin:0">${t}</p>`:''};
-function scStop(){if(SC.track&&SC.torch)try{SC.track.applyConstraints({advanced:[{torch:false}]})}catch(e){}SC.track=null;if(SC.ctl){try{SC.ctl.stop()}catch(e){}SC.ctl=null}if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}clearInterval(SC.timer);SC.timer=null;const v=$('#scV');if(v)v.srcObject=null;$('#scCam').hidden=true}
+function scStop(){if(SC.track&&SC.torch)try{SC.track.applyConstraints({advanced:[{torch:false}]})}catch(e){}clearTimeout(SC.timer);SC.timer=null;scCamOff();$('#scCam').hidden=true}
 function scClose(){scStop();$('#sc').hidden=true}
-const SC_CON={video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false};
+const SC_CON={video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false};
 function eanOk(c){if(!/^\d{8}$|^\d{12,13}$/.test(c))return false;const d=c.split('').map(Number),chk=d.pop();let sum=0;d.reverse().forEach((x,i)=>sum+=x*(i%2?1:3));return (10-sum%10)%10===chk}
-async function scTrackSetup(){const v=$('#scV'),st=SC.stream||v.srcObject;const tr=st&&st.getVideoTracks&&st.getVideoTracks()[0];SC.track=tr||null;if(!tr)return;
+/* Kamera selbst steuern: Bild läuft durchgehend, Erkennung nur im Rahmen, Wächter startet die Kamera neu, falls iOS sie anhält */
+async function scCamStart(){const v=$('#scV');
+ SC.stream=await navigator.mediaDevices.getUserMedia(SC_CON);v.srcObject=SC.stream;v.muted=true;v.setAttribute('playsinline','');
+ try{await v.play()}catch(e){}
+ const tr=SC.stream.getVideoTracks()[0];SC.track=tr;SC.lastT=-1;SC.stall=0;
+ tr.addEventListener('ended',()=>{if(!$('#sc').hidden&&!SC.busy)scRestart()});
  let cap={};try{cap=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
- const adv=[];if((cap.focusMode||[]).includes('continuous'))adv.push({focusMode:'continuous'});
- if(cap.zoom&&cap.zoom.max>=1.5)adv.push({zoom:Math.min(2,cap.zoom.max)});
- if(adv.length)try{await tr.applyConstraints({advanced:adv})}catch(e){}
- $('#scTorch').hidden=!cap.torch;SC.torch=false}
-async function openScan(){SC.busy=false;SC.cand=null;SC.hits=0;$('#scCode').value='';scMsg('');$('#sc').hidden=false;$('#scTorch').hidden=true;
+ /* Fokus nur außerhalb von iOS setzen: iOS stellt selbst scharf, Eingriffe frieren dort das Bild ein */
+ if(!IOS&&(cap.focusMode||[]).includes('continuous'))try{await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+ $('#scTorch').hidden=IOS||!cap.torch;SC.torch=false}
+async function scRestart(){if(SC.restarting)return;SC.restarting=true;SC.restarts=(SC.restarts||0)+1;
+ try{scCamOff();if(SC.restarts>4){scMsg('Die Kamera stoppt immer wieder. Mach ein Foto vom Barcode oder tipp die Nummer ein.');$('#scCam').hidden=true;return}
+  await new Promise(r=>setTimeout(r,250));await scCamStart();scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.')}
+ catch(e){scMsg('Die Kamera konnte nicht neu gestartet werden. Mach ein Foto vom Barcode oder tipp die Nummer ein.')}finally{SC.restarting=false}}
+function scCamOff(){if(SC.stream){SC.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});SC.stream=null}SC.track=null;const v=$('#scV');if(v)v.srcObject=null}
+function scLoop(){clearTimeout(SC.timer);if($('#sc').hidden||SC.busy)return;const v=$('#scV');
+ SC.timer=setTimeout(async()=>{try{
+  const tr=SC.track;if(!SC.restarting&&(!tr||tr.readyState==='ended'||(tr.muted&&++SC.mut>12))){SC.mut=0;await scRestart()}else if(tr&&!tr.muted)SC.mut=0;
+  if(v.readyState>=2&&v.videoWidth){
+   /* Wächter: steht das Bild länger als 2 s, Kamera neu starten */
+   if(v.currentTime===SC.lastT){if(++SC.stall>10&&!SC.restarting){SC.stall=0;await scRestart()}}else{SC.stall=0;SC.lastT=v.currentTime}
+   if(v.paused)try{await v.play()}catch(e){}
+   const vw=v.videoWidth,vh=v.videoHeight,side=Math.min(vw,vh);/* sichtbarer quadratischer Ausschnitt, davon der Rahmen (88 % breit, 52 % hoch) */
+   const sx=(vw-side)/2+side*.06,sy=(vh-side)/2+side*.24,sw=side*.88,sh=side*.52,cw=Math.min(960,Math.round(sw)),ch=Math.round(cw*sh/sw);
+   const c=SC.cv||(SC.cv=document.createElement('canvas'));c.width=cw;c.height=ch;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);
+   let code=null;
+   if(SC.det){try{const r=await SC.det.detect(c);if(r&&r[0])code=r[0].rawValue}catch(e){}}
+   else if(SC.rd){try{code=SC.rd.decodeFromCanvas(c).getText()}catch(e){}}
+   if(code)scSeen(code)}
+ }catch(e){}finally{scLoop()}},SC.det?120:180)}
+async function openScan(){SC.busy=false;SC.cand=null;SC.hits=0;SC.restarts=0;$('#scCode').value='';scMsg('');$('#sc').hidden=false;$('#scTorch').hidden=true;
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){scMsg('Die Kamera ist hier nicht verfügbar. Mach ein Foto vom Barcode oder tipp die Nummer ein.');return}
- $('#scCam').hidden=false;scMsg('Kamera startet …');const v=$('#scV');
+ $('#scCam').hidden=false;scMsg('Kamera startet …');
  try{
-  if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats().catch(()=>[])).includes('ean_13')){
-   SC.stream=await navigator.mediaDevices.getUserMedia(SC_CON);v.srcObject=SC.stream;await v.play();await scTrackSetup();
-   const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.');
-   SC.timer=setInterval(async()=>{if(SC.busy||v.readyState<2)return;try{const r=await det.detect(v);if(r&&r[0])scSeen(r[0].rawValue)}catch(e){}},150)}
-  else{const Z=await zxLib();const F=Z.BarcodeFormat;const hints=new Map([[2,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]],[3,true]]);
-   const rd=new Z.BrowserMultiFormatOneDReader(hints,{delayBetweenScanAttempts:100,delayBetweenScanSuccess:100});
-   SC.ctl=await rd.decodeFromConstraints(SC_CON,v,(res)=>{if(res&&!SC.busy)scSeen(res.getText())});await scTrackSetup();scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.')}}
+  SC.det=null;SC.rd=null;
+  if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats().catch(()=>[])).includes('ean_13'))SC.det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});
+  else{const Z=await zxLib();const F=Z.BarcodeFormat;SC.rd=new Z.BrowserMultiFormatOneDReader(new Map([[2,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]],[3,true]]))}
+  await scCamStart();scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.');scLoop()}
  catch(err){scStop();const den=err&&(err.name==='NotAllowedError'||err.name==='SecurityError');
   scMsg(den?'Kein Kamerazugriff. Erlaube die Kamera in den Einstellungen oder mach ein Foto vom Barcode.':'Die Kamera konnte nicht gestartet werden. Mach ein Foto vom Barcode oder tipp die Nummer ein.')}}
 /* Live-Bild: Prüfziffer muss stimmen und derselbe Code zweimal erkannt werden, das vermeidet Fehlleser */
@@ -837,7 +858,7 @@ async function lookupCode(code){
  catch(err){$('#scOut').innerHTML=`<p class="msg" style="margin:0">Open Food Facts ist gerade nicht erreichbar. Bist du online?</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="scAgain">Nochmal versuchen</button></div>`;SC.last=code}}
 function initScan(){
  document.addEventListener('click',e=>{if(e.target.closest('.scbtn'))openScan()});
- $('#scX').onclick=scClose;$('#scTorch').onclick=async()=>{if(!SC.track)return;SC.torch=!SC.torch;try{await SC.track.applyConstraints({advanced:[{torch:SC.torch}]})}catch(e){SC.torch=false}$('#scTorch').textContent=SC.torch?'Licht aus':'Licht'};$('#sc').addEventListener('click',e=>{if(e.target.id==='sc')scClose()});
+ $('#scX').onclick=scClose;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('#sc').hidden&&!SC.busy&&!$('#scCam').hidden){SC.restarts=0;scRestart().then(scLoop)}});$('#scTorch').onclick=async()=>{if(!SC.track)return;SC.torch=!SC.torch;try{await SC.track.applyConstraints({advanced:[{torch:SC.torch}]})}catch(e){SC.torch=false}$('#scTorch').textContent=SC.torch?'Licht aus':'Licht'};$('#sc').addEventListener('click',e=>{if(e.target.id==='sc')scClose()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sc').hidden)scClose()});
  $('#scGo').onclick=()=>{const c=$('#scCode').value.replace(/\D/g,'');if(c.length<8){toast('Bitte die 8- oder 13-stellige Nummer unter dem Barcode eingeben.');return}SC.busy=true;scStop();lookupCode(c)};
  $('#scCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('#scGo').click()});
