@@ -122,7 +122,7 @@ label.f .dot{margin-right:6px;vertical-align:1px}
 .ent{display:grid;grid-template-columns:minmax(0,1fr) 112px 78px 40px;gap:8px;align-items:center;padding:5px 0}
 .amt{display:flex;align-items:center;gap:4px}
 .amt input{height:40px;border:0;border-radius:12px;background:var(--field);padding:0 8px;width:100%;text-align:right;font-size:16px}
-.ent .x{border:0;background:none;color:var(--mut);font-size:22px;height:40px}
+.ent .x,.rci .x{border:0;background:none;color:var(--mut);font-size:22px;height:40px;min-width:32px}
 .kk{text-align:right;font-size:14px}
 .tplrow{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
 .tplrow input{flex:1 1 160px;height:38px;border:0;border-radius:12px;background:var(--field);padding:0 10px}
@@ -208,10 +208,16 @@ details.q{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}deta
 .fl{display:grid;gap:6px;margin-top:12px}
 .fl button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;text-align:left;border:0;background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:10px 12px;min-height:56px}
 .fl button.on{outline:2px solid var(--acc)}
-.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--field);color:var(--mut);align-self:start;font-weight:600}.tag.e{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}.tag.o{background:color-mix(in srgb,var(--mid) 16%,transparent);color:var(--mid)}
+.tag{font-size:12px;border-radius:999px;padding:2px 9px;background:var(--field);color:var(--mut);align-self:start;font-weight:600}.tag.e{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}.scf{position:absolute;left:6%;right:6%;top:24%;bottom:24%;border:3px solid rgba(255,255,255,.95);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.28)}
+.scf i{position:absolute;left:6%;right:6%;height:2px;top:50%;background:#ff5a4f;box-shadow:0 0 10px #ff5a4f;animation:scl 1.6s ease-in-out infinite alternate}
+@keyframes scl{from{top:12%}to{top:88%}}@media(prefers-reduced-motion:reduce){.scf i{animation:none}}
+.rci{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rci .amt{display:flex;align-items:center;gap:6px}.rci .amt input{width:84px}
+.rcs{padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:2px;font-size:15px}.rcs b{font-size:13px;color:var(--mut);font-weight:600}
+.tag.r{background:color-mix(in srgb,var(--kc) 14%,transparent);color:var(--kc)}.tag.o{background:color-mix(in srgb,var(--mid) 16%,transparent);color:var(--mid)}
 </style>
 <section class="pane" id="p_lm" hidden><div class="wrap"><div class="seg sw"><button data-sub="rech">Ziele &amp; Rechner</button><button data-sub="lm">Lebensmittel</button></div></div><div class="wrap grid2">
- <div><div class="row"><div><input class="t" id="lq" placeholder="Datenbank durchsuchen" aria-label="Datenbank durchsuchen"></div><button class="btn scbtn">Barcode</button><button class="btn" id="newf">+ Neu</button></div><div class="fl" id="flist"></div></div>
+ <div><div class="row"><div><input class="t" id="lq" placeholder="Datenbank durchsuchen" aria-label="Datenbank durchsuchen"></div><button class="btn scbtn">Barcode</button><button class="btn ghost rcbtn">+ Rezept</button><button class="btn" id="newf">+ Neu</button></div><div class="fl" id="flist"></div></div>
  <div id="fform"></div>
 </div></section>
 
@@ -225,9 +231,20 @@ details.q{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}deta
 .pi input[type=checkbox]{width:22px;height:22px}
 .pi input.g{height:40px;border:0;border-radius:12px;background:var(--field);padding:0 8px;text-align:right;width:100%}
 </style>
+<div class="modal" id="rc" hidden role="dialog" aria-modal="true" aria-labelledby="rcT"><div class="mbox">
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 id="rcT" style="flex:1 1 auto;margin:0">Rezept</h2><button class="btn ghost sm" id="rcX" style="flex:0 0 auto">Schließen</button></div>
+ <label class="f" for="rcName">Name</label><input class="t" id="rcName" placeholder="z. B. Hack-Buchweizen-Pfanne">
+ <label class="f" for="rcQ">Zutat hinzufügen</label><input class="t" id="rcQ" placeholder="Lebensmittel suchen" autocomplete="off"><div class="res" id="rcRes"></div>
+ <div id="rcItems" style="margin-top:8px"></div>
+ <div class="row"><div><label class="f" for="rcTotal">Gewicht fertig (g)</label><input class="t" id="rcTotal" inputmode="decimal"></div><div><label class="f" for="rcSv">Portionen</label><input class="t" id="rcSv" inputmode="numeric" value="1"></div></div>
+ <p class="sub" style="font-size:13px;margin:6px 0 0">Gewicht fertig: was der Topf nach dem Kochen wiegt (ohne Topf). Leer lassen, dann zählt die Summe der Zutaten.</p>
+ <div class="res2" id="rcSum" style="margin-top:10px"></div>
+ <div class="row" style="margin-top:14px"><button class="btn" id="rcSave">Rezept speichern</button><button class="btn ghost" id="rcCancel">Abbrechen</button><button class="btn ghost" id="rcDel" hidden>Löschen</button></div>
+</div></div>
+
 <div class="modal" id="sc" hidden role="dialog" aria-modal="true" aria-labelledby="scT"><div class="mbox">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 id="scT" style="flex:1 1 auto;margin:0">Barcode scannen</h2><button class="btn ghost sm" id="scX" style="flex:0 0 auto">Schließen</button></div>
- <div id="scCam" hidden style="position:relative;margin-top:14px;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:4/3"><video id="scV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><div aria-hidden="true" style="position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:3px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25)"></div></div>
+ <div id="scCam" hidden style="position:relative;margin-top:14px;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:1/1"><video id="scV" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;display:block"></video><div class="scf" aria-hidden="true"><i></i></div><button class="btn sm" id="scTorch" hidden type="button" style="position:absolute;right:10px;bottom:10px">Licht</button></div>
  <div id="scOut" style="margin-top:12px"></div>
  <div class="row" style="margin-top:12px"><label class="btn ghost" style="display:inline-grid;place-items:center;cursor:pointer">Foto vom Barcode<input type="file" accept="image/*" capture="environment" id="scF" hidden></label></div>
  <label class="f" for="scCode">Oder Nummer unter dem Barcode eintippen</label><div class="row"><div><input class="t" id="scCode" inputmode="numeric" placeholder="z. B. 4001234567890" autocomplete="off"></div><button class="btn" id="scGo" style="flex:0 0 auto">Suchen</button></div>
@@ -266,6 +283,7 @@ details.q{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}deta
 <button data-act="food"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Lebensmittel suchen und eintragen</button>
 <button data-act="scan"><svg viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><path d="M8 9v6M11 9v6M14 9v6M16.5 9v6"/></svg>Barcode scannen</button>
 <button data-act="new"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 8v8M8 12h8"/></svg>Neues Lebensmittel anlegen</button>
+<button data-act="recipe"><svg viewBox="0 0 24 24"><path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M9 7c0-1.5 1-2 1-3M13 7c0-1.5 1-2 1-3"/></svg>Rezept erstellen</button>
 <button data-act="quick"><svg viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Schnelleintrag (nur Kalorien)</button>
 <button data-act="weight"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0l-2 2.5"/></svg>Gewicht eintragen</button>
 </div></div></div>
@@ -362,7 +380,7 @@ function renderEntries(){const box=$('#ents'),es0=dayE();
    return `<div class="ent"><div><div>${esc(e.name)}</div><div class="sub">${esc(e.brand||'')}</div></div><div class="amt"><input inputmode="decimal" data-amt="${esc(e.id)}" value="${esc(fmt(e.amount,1))}" aria-label="Menge ${esc(e.name)}"><span class="sub">${unitOf(e.basis)}</span></div><div class="kk num c-kc">${fmt(k)} kcal</div><button class="x" data-del="${esc(e.id)}" aria-label="${esc(e.name)} löschen">×</button></div>`}).join('')}<div class="tplrow"><button class="btn ghost sm" data-savetpl="${esc(m)}">Als Vorlage speichern</button></div></div>`}).join('')}
 function renderRes(){const q=$('#q').value.trim().toLowerCase(),box=$('#res');if(!q){box.innerHTML='';return}
  const r=Object.values(S.foods).filter(f=>((f.name||'')+' '+(f.brand||'')).toLowerCase().includes(q)).sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)).slice(0,8);
- box.innerHTML=r.length?r.map(f=>`<button data-pick="${esc(f.id)}"><span>${esc(f.name)} <span class="sub">${esc(f.brand||'')}</span></span><span class="sub num">${fmt((f.n||{}).kcal)} kcal/${perOf(f.basis)}</span></button>`).join(''):'<p class="sub">Nichts gefunden. Unter „Lebensmittel“ anlegen oder das Etikett fotografieren.</p>'}
+ box.innerHTML=r.length?r.map(f=>`<button data-pick="${esc(f.id)}"><span>${esc(f.name)} <span class="sub">${esc(f.brand||'')}</span></span><span class="sub num">${fmt((f.n||{}).kcal)} kcal/${perOf(f.basis)}</span></button>`).join(''):'<p class="sub">Nichts gefunden. Per Barcode scannen, unter „Profil“ → „Lebensmittel“ anlegen oder ein Rezept erstellen.</p>'}
 function renderSel(){const f=S.foods[S.sel],box=$('#selbox');
  if(!f){box.innerHTML='';$('#amtL').textContent='Menge';renderPrev();return}
  const u=unitOf(f.basis);$('#amtL').textContent='Menge in '+(u==='Stk'?'Stück':u);
@@ -403,7 +421,7 @@ async function saveGoals(part,msg){if(!need())return;const g={...S.goals,...part
 
 /* Lebensmittel */
 function renderFoods(){const q=$('#lq').value.trim().toLowerCase();const r=Object.values(S.foods).filter(f=>((f.name||'')+' '+(f.brand||'')).toLowerCase().includes(q)).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
- $('#flist').innerHTML=r.length?r.map(f=>{const n=f.n||{};return `<button data-editf="${esc(f.id)}" class="${S.edit&&S.edit.id===f.id?'on':''}"><span><b>${esc(f.name)}</b> <span class="sub">${esc(f.brand||'')}</span></span><span class="tag ${f.src==='Etikett'?'e':f.src==='Open Food Facts'?'o':''}">${esc(f.src||'')}</span><span class="sub num mx" style="grid-column:1/-1">pro ${perOf(f.basis)}: <span class="k">${fmt(n.kcal)} kcal</span> · <span class="p">${fmt(n.p,1)} g E</span> · <span class="c">${fmt(n.c,1)} g KH</span> · <span class="f">${fmt(n.f,1)} g F</span></span></button>`}).join(''):'<p class="sub">Noch keine Lebensmittel.</p>'}
+ $('#flist').innerHTML=r.length?r.map(f=>{const n=f.n||{};return `<button data-editf="${esc(f.id)}" class="${S.edit&&S.edit.id===f.id?'on':''}"><span><b>${esc(f.name)}</b> <span class="sub">${esc(f.brand||'')}</span></span><span class="tag ${f.src==='Etikett'?'e':f.src==='Open Food Facts'?'o':f.src==='Rezept'?'r':''}">${esc(f.src||'')}</span><span class="sub num mx" style="grid-column:1/-1">pro ${perOf(f.basis)}: <span class="k">${fmt(n.kcal)} kcal</span> · <span class="p">${fmt(n.p,1)} g E</span> · <span class="c">${fmt(n.c,1)} g KH</span> · <span class="f">${fmt(n.f,1)} g F</span></span></button>`}).join(''):'<p class="sub">Noch keine Lebensmittel.</p>'}
 function renderForm(){const box=$('#fform'),e=S.edit;S.delArm=false;
  if(!e){box.innerHTML='<div class="card"><h3>Datenbank pflegen</h3><p class="sub" style="font-size:15px;margin:6px 0 0">Tippe auf ein Lebensmittel, um die Werte zu prüfen oder zu ändern. Neue Produkte am schnellsten mit „Barcode“: scannen, Werte prüfen, speichern. Alte Einträge im Tagebuch behalten ihre damaligen Werte.</p></div>';return}
  const n=e.n||{};const inp=x=>`<div><label class="f" for="fn_${x.k}">${x.l} (${x.u})</label><input class="t" id="fn_${x.k}" inputmode="decimal" value="${n[x.k]!=null&&n[x.k]!==''?esc(fmt(n[x.k],3)):''}"></div>`;
@@ -442,7 +460,7 @@ document.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>goTab(b.dataset
 document.addEventListener('click',e=>{const sb=e.target.closest('[data-sub]');if(sb)goTab(sb.dataset.sub)});
 $('#plus').onclick=()=>{$('#sheet').hidden=false};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){$('#sheet').hidden=true;return}const a=e.target.closest('[data-act]');if(!a)return;$('#sheet').hidden=true;const k=a.dataset.act;
- if(k==='food'){goTab('tag');$('#q').focus()}if(k==='scan')openScan();if(k==='new'){goTab('lm');$('#newf').click()}if(k==='quick'){goTab('tag');const d=$('details.q');d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'});$('#qa_k').focus()}if(k==='weight'){goTab('gew');$('#wd_k').focus()}});
+ if(k==='food'){goTab('tag');$('#q').focus()}if(k==='scan')openScan();if(k==='new'){goTab('lm');$('#newf').click()}if(k==='recipe')openRecipe(null);if(k==='quick'){goTab('tag');const d=$('details.q');d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'});$('#qa_k').focus()}if(k==='weight'){goTab('gew');$('#wd_k').focus()}});
 (async()=>{try{const d=window.claude&&window.claude.use?await window.claude.use('desktop'):null;const st=d&&d.install?await d.install.state():null;const b=$('#instBtn');if(st==='available'){b.hidden=false;b.onclick=()=>d.install.request().catch(()=>toast('Installation abgebrochen.'))}else if(st==='installed'&&d.install.open){b.hidden=false;b.textContent='Desktop-App öffnen';b.onclick=()=>d.install.open()}}catch(err){}})();
 $('#meal').innerHTML=MEALS.map(m=>`<option>${m}</option>`).join('');
 {const h=new Date().getHours();$('#meal').value=h<11?'Frühstück':h<15?'Mittagessen':h<18?'Snacks':'Abendessen'}
@@ -483,7 +501,7 @@ $('#c_apply').onclick=async()=>{const p=readCalc(),c=calc(p);S.prof=p;if(S.db)S.
 $('#gsave').onclick=()=>{const g={};Object.keys(DEF).forEach(k=>{const v=num($('#g_'+k).value);g[k]=v>0?v:DEF[k]});saveGoals(g)};
 $('#lq').oninput=renderFoods;
 $('#newf').onclick=()=>{S.edit={basis:'100g',src:'Etikett',n:{}};renderForm();renderFoods();$('#ff_name').focus()};
-$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-editf]');if(!b)return;const f=S.foods[b.dataset.editf];S.edit=f?{...f,n:{...(f.n||{})}}:null;renderForm();renderFoods();if(innerWidth<820)$('#fform').scrollIntoView({behavior:'smooth'})});
+$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-editf]');if(!b)return;const f=S.foods[b.dataset.editf];if(f&&f.recipe){openRecipe(f.id);return}S.edit=f?{...f,n:{...(f.n||{})}}:null;renderForm();renderFoods();if(innerWidth<820)$('#fform').scrollIntoView({behavior:'smooth'})});
 $('#fform').addEventListener('click',async e=>{const id=e.target.id;
  if(id==='ff_cancel'){S.edit=null;renderForm();renderFoods()}
  if(id==='ff_save'&&need()){const ed=S.edit,name=$('#ff_name').value.trim();if(!name){toast('Bitte einen Namen eingeben.');return}
@@ -494,7 +512,7 @@ $('#fform').addEventListener('click',async e=>{const id=e.target.id;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').hidden=true});
 
 /* Lokale Datenbank (gleiche Schnittstelle wie vorher) */
-const APPVER='1.7.0';
+const APPVER='1.8.0';
 function localDB(){const KEY='et-db-v1';let data=null;try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  if(!data){data={foods:SEED_FOODS};try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
  const subs=new Set(),ping=()=>subs.forEach(f=>{try{f()}catch(e){}});
@@ -621,20 +639,31 @@ const SC={ctl:null,stream:null,timer:null,busy:false,lib:null};
 function zxLib(){if(window.ZXingBrowser)return Promise.resolve(window.ZXingBrowser);if(SC.lib)return SC.lib;
  SC.lib=new Promise((res,rej)=>{const s=document.createElement('script');s.src=ZX_URL;s.onload=()=>window.ZXingBrowser?res(window.ZXingBrowser):rej(new Error('lib'));s.onerror=()=>{SC.lib=null;rej(new Error('lib'))};document.head.appendChild(s)});return SC.lib}
 const scMsg=(t,html)=>{$('#scOut').innerHTML=t?`<p class="${html?'':'sub'}" style="font-size:15px;margin:0">${t}</p>`:''};
-function scStop(){if(SC.ctl){try{SC.ctl.stop()}catch(e){}SC.ctl=null}if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}clearInterval(SC.timer);SC.timer=null;const v=$('#scV');if(v)v.srcObject=null;$('#scCam').hidden=true}
+function scStop(){if(SC.track&&SC.torch)try{SC.track.applyConstraints({advanced:[{torch:false}]})}catch(e){}SC.track=null;if(SC.ctl){try{SC.ctl.stop()}catch(e){}SC.ctl=null}if(SC.stream){SC.stream.getTracks().forEach(t=>t.stop());SC.stream=null}clearInterval(SC.timer);SC.timer=null;const v=$('#scV');if(v)v.srcObject=null;$('#scCam').hidden=true}
 function scClose(){scStop();$('#sc').hidden=true}
-async function openScan(){SC.busy=false;$('#scCode').value='';scMsg('');$('#sc').hidden=false;
+const SC_CON={video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false};
+function eanOk(c){if(!/^\d{8}$|^\d{12,13}$/.test(c))return false;const d=c.split('').map(Number),chk=d.pop();let sum=0;d.reverse().forEach((x,i)=>sum+=x*(i%2?1:3));return (10-sum%10)%10===chk}
+async function scTrackSetup(){const v=$('#scV'),st=SC.stream||v.srcObject;const tr=st&&st.getVideoTracks&&st.getVideoTracks()[0];SC.track=tr||null;if(!tr)return;
+ let cap={};try{cap=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
+ const adv=[];if((cap.focusMode||[]).includes('continuous'))adv.push({focusMode:'continuous'});
+ if(cap.zoom&&cap.zoom.max>=1.5)adv.push({zoom:Math.min(2,cap.zoom.max)});
+ if(adv.length)try{await tr.applyConstraints({advanced:adv})}catch(e){}
+ $('#scTorch').hidden=!cap.torch;SC.torch=false}
+async function openScan(){SC.busy=false;SC.cand=null;SC.hits=0;$('#scCode').value='';scMsg('');$('#sc').hidden=false;$('#scTorch').hidden=true;
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){scMsg('Die Kamera ist hier nicht verfügbar. Mach ein Foto vom Barcode oder tipp die Nummer ein.');return}
  $('#scCam').hidden=false;scMsg('Kamera startet …');const v=$('#scV');
  try{
   if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats().catch(()=>[])).includes('ean_13')){
-   SC.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});v.srcObject=SC.stream;await v.play();
-   const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});scMsg('Barcode in den Rahmen halten.');
-   SC.timer=setInterval(async()=>{if(SC.busy||v.readyState<2)return;try{const r=await det.detect(v);if(r&&r[0])scFound(r[0].rawValue)}catch(e){}},250)}
-  else{const Z=await zxLib();const rd=new Z.BrowserMultiFormatOneDReader();
-   SC.ctl=await rd.decodeFromConstraints({video:{facingMode:{ideal:'environment'}},audio:false},v,(res)=>{if(res&&!SC.busy)scFound(res.getText())});scMsg('Barcode in den Rahmen halten.')}}
+   SC.stream=await navigator.mediaDevices.getUserMedia(SC_CON);v.srcObject=SC.stream;await v.play();await scTrackSetup();
+   const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.');
+   SC.timer=setInterval(async()=>{if(SC.busy||v.readyState<2)return;try{const r=await det.detect(v);if(r&&r[0])scSeen(r[0].rawValue)}catch(e){}},150)}
+  else{const Z=await zxLib();const F=Z.BarcodeFormat;const hints=new Map([[2,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]],[3,true]]);
+   const rd=new Z.BrowserMultiFormatOneDReader(hints,{delayBetweenScanAttempts:100,delayBetweenScanSuccess:100});
+   SC.ctl=await rd.decodeFromConstraints(SC_CON,v,(res)=>{if(res&&!SC.busy)scSeen(res.getText())});await scTrackSetup();scMsg('Barcode in den Rahmen halten, etwa 10–20 cm Abstand.')}}
  catch(err){scStop();const den=err&&(err.name==='NotAllowedError'||err.name==='SecurityError');
   scMsg(den?'Kein Kamerazugriff. Erlaube die Kamera in den Einstellungen oder mach ein Foto vom Barcode.':'Die Kamera konnte nicht gestartet werden. Mach ein Foto vom Barcode oder tipp die Nummer ein.')}}
+/* Live-Bild: Prüfziffer muss stimmen und derselbe Code zweimal erkannt werden, das vermeidet Fehlleser */
+function scSeen(raw){const c=String(raw||'').replace(/\D/g,'');if(!eanOk(c))return;if(SC.cand===c)SC.hits++;else{SC.cand=c;SC.hits=1}if(SC.hits>=2)scFound(c)}
 function scFound(code){code=String(code||'').replace(/\D/g,'');if(code.length<8||SC.busy)return;SC.busy=true;scStop();try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}lookupCode(code)}
 const offNum=(o,k,f)=>{const v=o[k+'_100g'];return v===undefined||v===null||v===''?null:Math.round(+v*f*1000)/1000};
 function offToFood(p,code){const o=p.nutriments||{};let kcal=offNum(o,'energy-kcal',1);if(kcal==null){const kj=offNum(o,'energy',1);kcal=kj==null?null:Math.round(kj/4.184)}
@@ -658,26 +687,63 @@ async function lookupCode(code){
  catch(err){$('#scOut').innerHTML=`<p class="msg" style="margin:0">Open Food Facts ist gerade nicht erreichbar. Bist du online?</p><div class="row" style="margin-top:10px"><button class="btn ghost" id="scAgain">Nochmal versuchen</button></div>`;SC.last=code}}
 function initScan(){
  document.addEventListener('click',e=>{if(e.target.closest('.scbtn'))openScan()});
- $('#scX').onclick=scClose;$('#sc').addEventListener('click',e=>{if(e.target.id==='sc')scClose()});
+ $('#scX').onclick=scClose;$('#scTorch').onclick=async()=>{if(!SC.track)return;SC.torch=!SC.torch;try{await SC.track.applyConstraints({advanced:[{torch:SC.torch}]})}catch(e){SC.torch=false}$('#scTorch').textContent=SC.torch?'Licht aus':'Licht'};$('#sc').addEventListener('click',e=>{if(e.target.id==='sc')scClose()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sc').hidden)scClose()});
  $('#scGo').onclick=()=>{const c=$('#scCode').value.replace(/\D/g,'');if(c.length<8){toast('Bitte die 8- oder 13-stellige Nummer unter dem Barcode eingeben.');return}SC.busy=true;scStop();lookupCode(c)};
  $('#scCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('#scGo').click()});
  $('#scF').onchange=async e=>{const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;scStop();scMsg('Barcode wird gesucht …');
   try{let code=null;
    if('BarcodeDetector' in window){try{const bmp=await createImageBitmap(file);const r=await new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']}).detect(bmp);if(r&&r[0])code=r[0].rawValue}catch(x){}}
-   if(!code){const Z=await zxLib();const u=URL.createObjectURL(file);try{code=(await new Z.BrowserMultiFormatOneDReader().decodeFromImageUrl(u)).getText()}finally{URL.revokeObjectURL(u)}}
+   if(!code){const Z=await zxLib();const u=URL.createObjectURL(file);try{const F=Z.BarcodeFormat;code=(await new Z.BrowserMultiFormatOneDReader(new Map([[2,[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E]],[3,true]])).decodeFromImageUrl(u)).getText()}finally{URL.revokeObjectURL(u)}}
    SC.busy=false;scFound(code)}
   catch(err){scMsg('Auf dem Foto wurde kein Barcode erkannt. Nah und gerade fotografieren oder die Nummer eintippen.')}};
  $('#scOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='scAgain'){if(SC.last){const c=SC.last;SC.last=null;lookupCode(c)}else openScan()}
   if(b.id==='scNew'){scClose();S.edit={basis:'100g',src:'Etikett',n:{},ean:b.dataset.code,name:b.dataset.name||'',brand:b.dataset.brand||'',note:'Barcode '+b.dataset.code,fromScan:true};goTab('lm');renderForm();renderFoods();$('#ff_name').focus()}})}
 
+/* Rezepte: aus mehreren Lebensmitteln mit Mengen, gespeichert als eigenes Lebensmittel (pro 100 g + Portion) */
+const RC={d:null};
+function rcItemW(it){const u=unitOf(it.basis);if(u==='g'||u==='ml')return +it.amount||0;const f=S.foods[it.fid];return f&&f.portion&&f.portion.a?(+it.amount||0)*f.portion.a:null}
+function rcCalc(d){const tot={};KEYS.forEach(k=>tot[k]=0);let w=0,unk=[];
+ d.items.forEach(it=>{const fa=fac(it.basis,it.amount);KEYS.forEach(k=>tot[k]+=(+(it.n||{})[k]||0)*fa);const iw=rcItemW(it);if(iw==null)unk.push(it.name);else w+=iw});
+ const total=+d.total>0?+d.total:w,sv=Math.max(1,+d.servings||1);return{tot,sum:w,total,unk,sv,per100:total>0?Object.fromEntries(KEYS.map(k=>[k,tot[k]/total*100])):null}}
+function openRecipe(id){const f=id?S.foods[id]:null;
+ RC.d=f&&f.recipe?{id,name:f.name,items:f.recipe.items.map(x=>({...x})),total:f.recipe.totalSet?f.recipe.total:'',servings:f.recipe.servings||1,lastUsed:f.lastUsed||0}:{id:null,name:'',items:[],total:'',servings:1};
+ $('#rc').hidden=false;$('#rcName').value=RC.d.name;$('#rcTotal').value=RC.d.total?fmt(RC.d.total,0):'';$('#rcSv').value=RC.d.servings;$('#rcQ').value='';$('#rcRes').innerHTML='';$('#rcDel').hidden=!RC.d.id;$('#rcDel').textContent='Löschen';RC.arm=false;rcRender();if(!RC.d.id)setTimeout(()=>$('#rcName').focus(),50)}
+function rcClose(){$('#rc').hidden=true;RC.d=null}
+function rcRender(){const d=RC.d;if(!d)return;const c=rcCalc(d);
+ $('#rcItems').innerHTML=d.items.length?d.items.map((it,i)=>`<div class="rci"><div><div>${esc(it.name)}</div><div class="sub num c-kc">${fmt((+(it.n||{}).kcal||0)*fac(it.basis,it.amount))} kcal</div></div><div class="amt"><input inputmode="decimal" data-rcamt="${i}" value="${esc(fmt(it.amount,1))}" aria-label="Menge ${esc(it.name)}"><span class="sub">${unitOf(it.basis)}</span></div><button class="x" data-rcdel="${i}" aria-label="${esc(it.name)} entfernen">×</button></div>`).join(''):'<p class="sub" style="margin:6px 0">Noch keine Zutaten. Oben suchen und antippen.</p>';
+ const t=c.tot,mx=(o,div)=>`<span class="mx"><span class="k">${fmt(o.kcal/div)} kcal</span> · <span class="p">${fmt(o.p/div,1)} g E</span> · <span class="c">${fmt(o.c/div,1)} g KH</span> · <span class="f">${fmt(o.f/div,1)} g F</span></span>`;
+ $('#rcSum').innerHTML=d.items.length?`<div class="rcs"><b>Gesamt</b>${mx(t,1)}</div><div class="rcs"><b>Pro Portion${c.total>0?` (${fmt(c.total/c.sv)} g)`:''}</b>${mx(t,c.sv)}</div>${c.per100?`<div class="rcs"><b>Pro 100 g</b>${mx(c.per100,1)}</div>`:''}`
+  +(c.unk.length&&!(+d.total>0)?`<p class="msg" style="margin:8px 0 0">Gewicht unbekannt für: ${esc(c.unk.join(', '))}. Bitte unten das Gesamtgewicht eintragen.</p>`:''):'';
+ $('#rcTotal').placeholder=c.sum>0?`Summe der Zutaten: ${fmt(c.sum)} g`:'z. B. 900'}
+function rcRes(){const q=$('#rcQ').value.trim().toLowerCase(),box=$('#rcRes');if(!q){box.innerHTML='';return}
+ const r=Object.values(S.foods).filter(f=>f.id!==(RC.d&&RC.d.id)&&((f.name||'')+' '+(f.brand||'')).toLowerCase().includes(q)).sort((a,b)=>(b.lastUsed||0)-(a.lastUsed||0)).slice(0,6);
+ box.innerHTML=r.length?r.map(f=>`<button data-rcpick="${esc(f.id)}"><span>${esc(f.name)} <span class="sub">${esc(f.brand||'')}</span></span><span class="sub num">${fmt((f.n||{}).kcal)} kcal/${perOf(f.basis)}</span></button>`).join(''):'<p class="sub">Nichts gefunden. Erst unter „Lebensmittel“ anlegen, dann hier hinzufügen.</p>'}
+async function rcSave(){const d=RC.d;d.name=$('#rcName').value.trim();if(!d.name){toast('Bitte dem Rezept einen Namen geben.');return}if(!d.items.length){toast('Bitte mindestens eine Zutat hinzufügen.');return}
+ const c=rcCalc(d);if(!(c.total>0)){toast('Bitte das Gesamtgewicht eintragen.');return}if(!need())return;
+ const n={};KEYS.forEach(k=>n[k]=Math.round(c.per100[k]*1000)/1000);const id=d.id||uid();
+ try{await S.db.collection('foods').doc(id).set({name:d.name,brand:'',basis:'100g',src:'Rezept',n,portion:{l:'Portion',a:Math.round(c.total/c.sv)},note:`Rezept, ${c.sv} Portion${c.sv>1?'en':''}, ${fmt(c.total)} g fertig`,lastUsed:d.lastUsed||0,
+   recipe:{items:d.items.map(x=>({fid:x.fid||null,name:x.name,basis:x.basis,amount:+x.amount||0,n:x.n})),total:c.total,totalSet:+d.total>0,servings:c.sv}});
+  rcClose();toast(`Rezept „${d.name}“ gespeichert. Im Tagebuch suchen und Portionen eintragen.`)}catch(e){toast('Speichern fehlgeschlagen.')}}
+function initRecipe(){
+ $('#rcX').onclick=rcClose;$('#rcCancel').onclick=rcClose;$('#rc').addEventListener('click',e=>{if(e.target.id==='rc')rcClose()});
+ $('#rcSave').onclick=rcSave;$('#rcQ').addEventListener('input',rcRes);
+ $('#rcDel').onclick=async()=>{if(!RC.d||!RC.d.id)return;if(!RC.arm){RC.arm=true;$('#rcDel').textContent='Wirklich löschen?';return}if(!need())return;try{await S.db.collection('foods').doc(RC.d.id).delete();toast('Rezept gelöscht.');rcClose()}catch(e){toast('Löschen fehlgeschlagen.')}};
+ $('#rcTotal').addEventListener('input',e=>{RC.d.total=num(e.target.value);rcRender()});$('#rcSv').addEventListener('input',e=>{RC.d.servings=num(e.target.value)||1;rcRender()});
+ $('#rc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!RC.d)return;
+  if(b.dataset.rcpick){const f=S.foods[b.dataset.rcpick];if(!f)return;const u=unitOf(f.basis);RC.d.items.push({fid:f.id,name:f.name,basis:f.basis||'100g',amount:u==='Stk'?1:(f.portion&&f.portion.a)||100,n:{...(f.n||{})}});$('#rcQ').value='';$('#rcRes').innerHTML='';rcRender();const ins=document.querySelectorAll('#rcItems [data-rcamt]');const last=ins[ins.length-1];if(last){last.focus();last.select()}}
+  if(b.dataset.rcdel!=null){RC.d.items.splice(+b.dataset.rcdel,1);rcRender()}});
+ $('#rc').addEventListener('change',e=>{const i=e.target.dataset.rcamt;if(i!=null&&RC.d){RC.d.items[+i].amount=num(e.target.value);rcRender()}});
+ $('#rc').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.rcamt!=null)e.target.blur();if(e.key==='Escape')rcClose()});
+ document.addEventListener('click',e=>{const b=e.target.closest('.rcbtn');if(b)openRecipe(null)})}
+
 /* Start */
 $('#date').value=S.date;goTab('dash');renderAll();
 (async()=>{const timer=setTimeout(()=>{if(!S.loaded)status('Die Daten laden gerade nicht. Prüf die Verbindung oder öffne den Tracker neu.')},10000);
  let db=null;try{db=localDB()}catch(err){db=null}
  if(!db){clearTimeout(timer);status('Speichern ist in diesem Browser nicht möglich. Privater Modus? Dann bitte normal öffnen.');return}
- S.db=db;initSync();initScan();
+ S.db=db;initSync();initScan();initRecipe();
  db.collection('foods').onSnapshot(s=>{S.loaded=true;clearTimeout(timer);status('');S.foods={};s.docs.forEach(d=>S.foods[d.id]={id:d.id,...d.data()});renderChips();renderSel();renderRes();if(S.tab==='lm')renderFoods()},()=>status('Die Lebensmittel konnten nicht geladen werden.'));
  db.collection('templates').onSnapshot(s=>{S.tpl={};s.docs.forEach(d=>S.tpl[d.id]={id:d.id,...d.data()});renderChips()},()=>{});
  db.collection('weights').onSnapshot(s=>{S.weights={};s.docs.forEach(d=>{const v=d.data();if(v&&v.kg)S.weights[d.id]={kg:+v.kg}});renderTab()},()=>{});
